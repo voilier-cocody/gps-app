@@ -62,6 +62,11 @@
       .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
       .popup-danger { font-size: 13px; line-height: 1.6; }
       .popup-danger .titre { color: #e74c3c; font-weight: 700; }
+      .menu-carte button {
+        padding: 8px 14px; border: none; border-radius: 8px; font-size: 13px;
+        font-weight: 600; cursor: pointer; background: #2563eb; color: #fff; white-space: nowrap;
+      }
+      .menu-carte .coords { font-size: 11px; opacity: .65; margin-top: 6px; }
     </style>
   </head>
   <body>
@@ -445,6 +450,29 @@
           btn.disabled = false;
         }
       }
+
+      let popupMenu = null;
+      carte.on("contextmenu", (e) => {
+        e.originalEvent.preventDefault();
+        const lat = e.latlng.lat, lon = e.latlng.lng;
+        if (popupMenu) popupMenu.remove();
+        popupMenu = L.popup({ closeButton: false, offset: [0, 6] })
+          .setLatLng(e.latlng)
+          .setContent(
+            `<div class="menu-carte">` +
+            `<button id="menuDestIci">🎯 Destination = ici</button>` +
+            `<div class="coords">${lat.toFixed(5)}°, ${lon.toFixed(5)}°</div>` +
+            `</div>`
+          )
+          .openOn(carte);
+        $("menuDestIci").onclick = () => {
+          $("destLat").value = lat.toFixed(6);
+          $("destLon").value = lon.toFixed(6);
+          popupMenu.remove();
+          popupMenu = null;
+          enregistrerDestination();
+        };
+      });
 
       $("btnWorkflow").onclick = relancerWorkflow;
       $("btnDest").onclick = enregistrerDestination;

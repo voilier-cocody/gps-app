@@ -142,14 +142,23 @@
       }
 
       function dangerSurSegment(dangers, dDebut, dFin, a, b) {
-        const actifs = [];
+        const milieu = (dDebut + dFin) / 2;
+        let meilleur = null, meilleurScore = Infinity;
         for (const d of dangers) {
           const dansPlage = d.distance_mn >= dDebut - TOLERANCE_MN && d.distance_mn <= dFin + TOLERANCE_MN;
-          const proche = d.latitude != null && d.longitude != null &&
-            distancePointSegmentMn({ lat: d.latitude, lon: d.longitude }, a, b) <= SEUIL_PROXIMITE_MN;
-          if (dansPlage || proche) actifs.push(d);
+          let score;
+          if (dansPlage) {
+            score = Math.abs(d.distance_mn - milieu);
+          } else if (d.latitude != null && d.longitude != null) {
+            const prox = distancePointSegmentMn({ lat: d.latitude, lon: d.longitude }, a, b);
+            if (prox > SEUIL_PROXIMITE_MN) continue;
+            score = 1000 + prox;
+          } else {
+            continue;
+          }
+          if (score < meilleurScore) { meilleurScore = score; meilleur = d; }
         }
-        return actifs;
+        return meilleur;
       }
 
       function formaterDuree(ms) {
@@ -270,17 +279,13 @@
         for (let i = 0; i < points.length - 1; i++) {
           const a = points[i], b = points[i + 1];
           const dDebut = distCum[i], dFin = distCum[i + 1];
-          const actifs = dangerSurSegment(dangers, dDebut, dFin, a, b);
-          const couleur = actifs.length ? COULEUR_DANGER : COULEUR_NORMALE;
+          const danger = dangerSurSegment(dangers, dDebut, dFin, a, b);
+          const couleur = danger ? COULEUR_DANGER : COULEUR_NORMALE;
           const seg = L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(carte);
-          if (actifs.length) {
-            const lignes = actifs
-              .map(
-                (d) =>
-                  `<b>${d.label || d.code}</b> — max ${d.max} ${d.unite} à ${heureUTC(d.heureMax)}<br>` +
-                  `à ${d.distance_mn} mn du départ`
-              )
-              .join("<br>");
+          if (danger) {
+            const lignes =
+              `<b>${danger.label || danger.code}</b> — max ${danger.max} ${danger.unite} à ${heureUTC(danger.heureMax)}<br>` +
+              `à ${danger.distance_mn} mn du départ`;
             seg.bindTooltip(`<div class="popup-danger"><span class="titre">⚠ Danger</span><br>${lignes}</div>`, {
               sticky: true,
               direction: "top",

@@ -28,6 +28,26 @@
       #metadonnees .champ { white-space: nowrap; }
       #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
       #metadonnees .err { color: #f87171; }
+      #actions {
+        display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+        padding: 10px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
+        font-size: 13px;
+      }
+      #actions .groupe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      #actions input {
+        padding: 6px 8px; border-radius: 6px; border: 1px solid #33415e;
+        background: #0b1220; color: #e5eaf3; font-size: 13px; width: 110px;
+      }
+      #actions input#destNom { width: 140px; }
+      #actions button {
+        padding: 7px 12px; border: none; border-radius: 8px; font-size: 13px;
+        font-weight: 600; cursor: pointer; background: #2563eb; color: #fff;
+      }
+      #actions button.secondaire { background: #26324a; color: #e5eaf3; }
+      #actions button:disabled { background: #33415e; color: #94a3b8; cursor: default; }
+      #actions-status { width: 100%; font-size: 12px; min-height: 16px; }
+      #actions-status .ok { color: #4ade80; }
+      #actions-status .err { color: #f87171; }
       #carte-conteneur { position: relative; flex: 1; }
       #carte { width: 100%; height: 100%; }
       #legende {
@@ -42,6 +62,11 @@
       .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
       .popup-danger { font-size: 13px; line-height: 1.6; }
       .popup-danger .titre { color: #e74c3c; font-weight: 700; }
+      .menu-carte button {
+        padding: 8px 14px; border: none; border-radius: 8px; font-size: 13px;
+        font-weight: 600; cursor: pointer; background: #2563eb; color: #fff; white-space: nowrap;
+      }
+      .menu-carte .coords { font-size: 11px; opacity: .65; margin-top: 6px; }
     </style>
   </head>
   <body>
@@ -50,6 +75,18 @@
       <a href="index.html">← Envoyer ma position</a>
     </header>
     <div id="metadonnees"><span class="champ err">Chargement du routage…</span></div>
+    <div id="actions">
+      <div class="groupe">
+        <button id="btnWorkflow" class="secondaire" title="Déclenche le workflow meteo.yml du dépôt mes-traces-gpx (nécessite un PAT avec la permission Actions: Read and write)">🔄 Relancer le workflow météo (meteo.yml)</button>
+      </div>
+      <div class="groupe">
+        <input id="destNom" placeholder="Nom (ex. Valence)" />
+        <input id="destLat" placeholder="Latitude" />
+        <input id="destLon" placeholder="Longitude" />
+        <button id="btnDest" class="secondaire" title="Réécrit destination.json dans le dépôt mes-traces-gpx (PAT avec Contents: Read and write)">💾 Enregistrer la destination</button>
+      </div>
+      <div id="actions-status"></div>
+    </div>
     <div id="carte-conteneur">
       <div id="carte"></div>
       <div id="legende">
@@ -274,6 +311,172 @@
 
         if (latlngs.length) carte.fitBounds(latlngs, { padding: [30, 30] });
       }
+
+      const REPO_PAR_DEFAUT = "voilier-cocody/mes-traces-gpx";
+      const FICHIER_DESTINATION = "destination.json";
+      const FICHIER_WORKFLOW = "meteo.yml";
+
+      function cfg() {
+        return {
+          token: (localStorage.getItem("gt_token") || "").trim(),
+          repo: (localStorage.getItem("gt_repo") || "").trim() || REPO_PAR_DEFAUT,
+          branch: (localStorage.getItem("gt_branch") || "").trim() || "main",
+        };
+      }
+
+      function logAction(msg, ok) {
+        const el = $("actions-status");
+        el.innerHTML = `<span class="${ok ? "ok" : "err"}">${msg}</span>`;
+      }
+
+      function gh(c, path, opts = {}) {
+        return fetch("https://api.github.com" + path, {
+          ...opts,
+          headers: {
+            Authorization: "Bearer " + c.token,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            ...(opts.headers || {}),
+          },
+        });
+      }
+
+      function decodeBase64(b64) {
+        const bin = atob(b64.replace(/\n/g, ""));
+        return new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
+      }
+
+      function encodeBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = "";
+        bytes.forEach((b) => (bin += String.fromCharCode(b)));
+        return btoa(bin);
+      }
+
+      async function lireFichier(c, path) {
+        const r = await gh(c, `/repos/${c.repo}/contents/${path}?ref=${c.branch}`);
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error("lecture " + r.status);
+        const j = await r.json();
+        return { sha: j.sha, content: decodeBase64(j.content) };
+      }
+
+      async function relancerWorkflow() {
+        const c = cfg();
+        if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
+        const btn = $("btnWorkflow");
+        btn.disabled = true;
+        logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ")…", true);
+        try {
+          const r = await gh(c, `/repos/${c.repo}/actions/workflows/${FICHIER_WORKFLOW}/dispatches`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ref: c.branch }),
+          });
+          if (r.status === 204) {
+            logAction("✓ Workflow " + FICHIER_WORKFLOW + " relancé sur « " + c.branch + " » — nouveau routage dans quelques minutes", true);
+          } else if (r.status === 403) {
+            logAction("403 : le PAT a besoin de la permission « Actions: Read and write » sur " + c.repo, false);
+          } else if (r.status === 404) {
+            logAction("404 : dépôt ou workflow " + FICHIER_WORKFLOW + " introuvable", false);
+          } else {
+            logAction("Erreur " + r.status + " : " + (await r.text()).slice(0, 120), false);
+          }
+        } catch (e) {
+          logAction("Erreur : " + e.message, false);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function chargerDestination() {
+        const c = cfg();
+        if (!c.token) return;
+        try {
+          const f = await lireFichier(c, FICHIER_DESTINATION);
+          if (!f) return logAction(FICHIER_DESTINATION + " introuvable sur " + c.repo, false);
+          const d = JSON.parse(f.content);
+          $("destNom").value = d.nom || "";
+          $("destLat").value = d.latitude != null ? d.latitude : "";
+          $("destLon").value = d.longitude != null ? d.longitude : "";
+          logAction("Destination actuelle chargée depuis " + c.repo + "/" + FICHIER_DESTINATION, true);
+        } catch (e) {
+          logAction("Lecture destination : " + e.message, false);
+        }
+      }
+
+      async function enregistrerDestination() {
+        const c = cfg();
+        if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
+        const nom = $("destNom").value.trim();
+        const lat = parseFloat($("destLat").value.replace(",", "."));
+        const lon = parseFloat($("destLon").value.replace(",", "."));
+        if (!nom || isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          return logAction("Nom, latitude (-90..90) et longitude (-180..180) requis", false);
+        }
+        const btn = $("btnDest");
+        btn.disabled = true;
+        logAction("Enregistrement de la destination dans " + c.repo + "/" + FICHIER_DESTINATION + "…", true);
+        try {
+          const existant = await lireFichier(c, FICHIER_DESTINATION);
+          const base = existant ? JSON.parse(existant.content) : {};
+          const payload = {
+            ...base,
+            nom,
+            latitude: lat,
+            longitude: lon,
+            updatedAt: new Date().toISOString(),
+          };
+          const r = await gh(c, `/repos/${c.repo}/contents/${FICHIER_DESTINATION}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: "🎯 Nouvelle destination : " + nom + " (" + lat + ", " + lon + ")",
+              content: encodeBase64(JSON.stringify(payload, null, 2)),
+              sha: existant ? existant.sha : undefined,
+              branch: c.branch,
+            }),
+          });
+          if (r.ok) {
+            logAction("✓ Destination « " + nom + " » enregistrée — le prochain workflow meteo.yml routera vers ce point", true);
+          } else if (r.status === 403) {
+            logAction("403 : le PAT a besoin de la permission « Contents: Read and write » sur " + c.repo, false);
+          } else {
+            logAction("Erreur " + r.status + " : " + (await r.text()).slice(0, 120), false);
+          }
+        } catch (e) {
+          logAction("Erreur : " + e.message, false);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      let popupMenu = null;
+      carte.on("contextmenu", (e) => {
+        e.originalEvent.preventDefault();
+        const lat = e.latlng.lat, lon = e.latlng.lng;
+        if (popupMenu) popupMenu.remove();
+        popupMenu = L.popup({ closeButton: false, offset: [0, 6] })
+          .setLatLng(e.latlng)
+          .setContent(
+            `<div class="menu-carte">` +
+            `<button id="menuDestIci">🎯 Destination = ici</button>` +
+            `<div class="coords">${lat.toFixed(5)}°, ${lon.toFixed(5)}°</div>` +
+            `</div>`
+          )
+          .openOn(carte);
+        $("menuDestIci").onclick = () => {
+          $("destLat").value = lat.toFixed(6);
+          $("destLon").value = lon.toFixed(6);
+          popupMenu.remove();
+          popupMenu = null;
+          enregistrerDestination();
+        };
+      });
+
+      $("btnWorkflow").onclick = relancerWorkflow;
+      $("btnDest").onclick = enregistrerDestination;
+      chargerDestination();
 
       charger();
     </script>

@@ -480,7 +480,7 @@
             const r = await fetchSansCache(URL_GPX);
             if (r.ok) {
               const texte = await r.text();
-              const m = texte.match(/<metadata><time>([^<]*)<\/time>/);
+              const m = texte.match(/<metadata>[\s\S]*?<time>([^<]*)<\/time>/);
               if (m && dernierTempsGpx && m[1] !== dernierTempsGpx) {
                 clearInterval(pollEnCours);
                 pollEnCours = null;

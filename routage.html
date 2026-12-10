@@ -107,11 +107,13 @@
     <script src="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.js"></script>
     <script>
       const URL_GPX = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage/routage.gpx";
-      const URL_ALERTES = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/alertes.json";
       const URL_DESTINATION = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/destination.json";
       const NS_RTX = "https://github.com/voilier-cocody/mes-traces-gpx/routage";
-      const TOLERANCE_MN = 10;
-      const SEUIL_PROXIMITE_MN = 20;
+      const SEUILS_METEO = [
+        { code: "vent_fort", label: "Vent fort", champ: "vent", seuil: 25, unite: "nd" },
+        { code: "vagues", label: "Mer très forte", champ: "vagues", seuil: 2, unite: "m" },
+        { code: "houle", label: "Forte houle", champ: "houle", seuil: 2, unite: "m" },
+      ];
       const COULEUR_NORMALE = "#2563eb";
       const COULEUR_DANGER = "#e74c3c";
       const COULEUR_MOTEUR = "#16a34a";
@@ -140,46 +142,17 @@
         return 2 * R * Math.asin(Math.sqrt(h));
       }
 
-      function relèvement(a, b) {
-        const toRad = (d) => (d * Math.PI) / 180;
-        const toDeg = (r) => (r * 180) / Math.PI;
-        const lat1 = toRad(a.lat), lat2 = toRad(b.lat);
-        const dLon = toRad(b.lon - a.lon);
-        const y = Math.sin(dLon) * Math.cos(lat2);
-        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-        return (toDeg(Math.atan2(y, x)) + 360) % 360;
-      }
-
-      function distancePointSegmentMn(p, a, b) {
-        const R = 3440.065;
-        const dAB = distanceMn(a, b);
-        if (dAB === 0) return distanceMn(p, a);
-        const dAP = distanceMn(a, p);
-        const toRad = (d) => (d * Math.PI) / 180;
-        const xt = Math.asin(Math.sin(dAP / R) * Math.sin(toRad(relèvement(a, p) - relèvement(a, b)))) * R;
-        const at = Math.acos(Math.min(1, Math.cos(dAP / R) / Math.cos(xt / R))) * R;
-        if (at >= 0 && at <= dAB) return Math.abs(xt);
-        return Math.min(dAP, distanceMn(p, b));
-      }
-
-      function dangerSurSegment(dangers, dDebut, dFin, a, b) {
-        const milieu = (dDebut + dFin) / 2;
-        let meilleur = null, meilleurScore = Infinity;
-        for (const d of dangers) {
-          const dansPlage = d.distance_mn >= dDebut - TOLERANCE_MN && d.distance_mn <= dFin + TOLERANCE_MN;
-          let score;
-          if (dansPlage) {
-            score = Math.abs(d.distance_mn - milieu);
-          } else if (d.latitude != null && d.longitude != null) {
-            const prox = distancePointSegmentMn({ lat: d.latitude, lon: d.longitude }, a, b);
-            if (prox > SEUIL_PROXIMITE_MN) continue;
-            score = 1000 + prox;
-          } else {
-            continue;
+      function depassementsSegment(a, b) {
+        const out = [];
+        for (const s of SEUILS_METEO) {
+          const va = a[s.champ] != null ? parseFloat(a[s.champ]) : null;
+          const vb = b[s.champ] != null ? parseFloat(b[s.champ]) : null;
+          const vmax = Math.max(va ?? -Infinity, vb ?? -Infinity);
+          if (vmax >= s.seuil) {
+            out.push({ label: s.label, valeur: vmax, unite: s.unite, seuil: s.seuil });
           }
-          if (score < meilleurScore) { meilleurScore = score; meilleur = d; }
         }
-        return meilleur;
+        return out;
       }
 
       function formaterDuree(ms) {
@@ -250,7 +223,7 @@
       }
 
       async function charger() {
-        let gpxText, alertes = { active: true, dangersRoute: [] };
+        let gpxText;
         const c0 = cfg();
         if (c0.token) {
           try {
@@ -281,16 +254,10 @@
           $("metadonnees").innerHTML = `<span class="champ err">Impossible de lire routage.gpx : ${e.message}</span>`;
           return;
         }
-        try {
-          const r = await fetchSansCache(URL_ALERTES);
-          if (r.ok) alertes = await r.json();
-        } catch (e) {
-          console.warn("alertes.json illisible, routage affiché sans alertes :", e);
-        }
-        afficher(gpxText, alertes);
+        afficher(gpxText);
       }
 
-      function afficher(gpxText, alertes) {
+      function afficher(gpxText) {
         coucheRoutage.clearLayers();
         const xml = new DOMParser().parseFromString(gpxText, "text/xml");
         if (xml.getElementsByTagName("parsererror").length) {
@@ -346,15 +313,13 @@
           .join("");
 
         const latlngs = points.map((p) => [p.lat, p.lon]);
-        const dangers = alertes.active === false ? [] : alertes.dangersRoute || [];
-        const risques = alertes.active === false ? [] : alertes.risques || [];
 
         for (let i = 0; i < points.length - 1; i++) {
           const a = points[i], b = points[i + 1];
           const dDebut = distCum[i], dFin = distCum[i + 1];
-          const danger = dangerSurSegment(dangers, dDebut, dFin, a, b);
+          const depassements = depassementsSegment(a, b);
           const auMoteur = estMoteur(a) || estMoteur(b);
-          const couleur = danger ? COULEUR_DANGER : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
+          const couleur = depassements.length ? COULEUR_DANGER : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
           const seg = L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
           const ventA = a.vent != null ? parseFloat(a.vent) : null;
           const ventB = b.vent != null ? parseFloat(b.vent) : null;
@@ -364,22 +329,27 @@
               : ventA != null || ventB != null
                 ? `Vent ${(ventA ?? ventB).toFixed(1)} nd`
                 : "Vent —";
+          const merTxt = (champ) => {
+            const va = a[champ] != null ? parseFloat(a[champ]) : null;
+            const vb = b[champ] != null ? parseFloat(b[champ]) : null;
+            if (va == null && vb == null) return "—";
+            return `${Math.max(va ?? -Infinity, vb ?? -Infinity).toFixed(1)} m`;
+          };
+          const merLine = `🌊 Vagues ${merTxt("vagues")} · Houle ${merTxt("houle")}`;
           const plageTxt =
             `Segment : ${dDebut.toFixed(0)}–${dFin.toFixed(0)} mn du départ` +
             (a.time && b.time ? ` · ${heureUTC(a.time).slice(11)} → ${heureUTC(b.time).slice(11)} UTC` : "");
           let contenuTooltip;
-          if (danger) {
-            contenuTooltip =
-              `<div class="popup-danger"><span class="titre">⚠ Danger sur ce segment</span><br>` +
-              `<b>${danger.label || danger.code}</b> — max ${danger.max} ${danger.unite} prévu à ${heureUTC(danger.heureMax)}<br>` +
-              `${plageTxt}<br>${ventTxt}</div>`;
-          } else {
-            const risquesTxt = risques
-              .map((r) => `${r.label} : max ${r.max} ${r.unite} à ${heureUTC(r.heureMax)}`)
+          if (depassements.length) {
+            const depTxt = depassements
+              .map((d) => `<b>${d.label}</b> : ${d.valeur.toFixed(1)} ${d.unite} (seuil ${d.seuil} ${d.unite})`)
               .join("<br>");
             contenuTooltip =
-              `<div class="popup-meteo"><b>⛅ Météo du segment</b><br>${plageTxt}<br>${ventTxt}` +
-              (risquesTxt ? `<br>${risquesTxt}` : "") + `</div>`;
+              `<div class="popup-danger"><span class="titre">⚠ Danger sur ce segment</span><br>` +
+              `${depTxt}<br>${plageTxt}<br>${ventTxt} · ${merLine}</div>`;
+          } else {
+            contenuTooltip =
+              `<div class="popup-meteo"><b>⛅ Météo du segment</b><br>${plageTxt}<br>${ventTxt} · ${merLine}</div>`;
           }
           seg.bindTooltip(contenuTooltip, { sticky: true, direction: "top" });
         }

@@ -502,6 +502,30 @@
         }, 30000);
       }
 
+      async function lireMessageErreur(r) {
+        try {
+          const j = await r.json();
+          return j && j.message ? " — " + j.message : "";
+        } catch (e) {
+          return "";
+        }
+      }
+
+      async function dispatchWorkflow(c) {
+        const appel = () =>
+          gh(c, `/repos/${c.repo}/actions/workflows/${FICHIER_WORKFLOW}/dispatches`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ref: c.branch }),
+          });
+        let r = await appel();
+        if (r.status >= 500) {
+          await new Promise((res) => setTimeout(res, 5000));
+          r = await appel();
+        }
+        return r;
+      }
+
       async function relancerWorkflow() {
         const c = cfg();
         if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
@@ -509,23 +533,21 @@
         btn.disabled = true;
         logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ")…", true);
         try {
-          const r = await gh(c, `/repos/${c.repo}/actions/workflows/${FICHIER_WORKFLOW}/dispatches`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ref: c.branch }),
-          });
+          const r = await dispatchWorkflow(c);
           if (r.status === 204) {
             logAction("✓ Workflow " + FICHIER_WORKFLOW + " relancé sur « " + c.branch + " » — surveillance du nouveau routage toutes les 30 s…", true);
             lancerPolling();
           } else if (r.status === 403) {
-            logAction("403 : le PAT a besoin de la permission « Actions: Read and write » sur " + c.repo, false);
+            logAction("403 : le PAT a besoin de « Actions: Read and write » et le dépôt " + c.repo + " doit être sélectionné dans les « Repository access » du PAT" + (await lireMessageErreur(r)), false);
           } else if (r.status === 404) {
-            logAction("404 : dépôt ou workflow " + FICHIER_WORKFLOW + " introuvable", false);
+            logAction("404 : dépôt ou workflow " + FICHIER_WORKFLOW + " introuvable" + (await lireMessageErreur(r)), false);
+          } else if (r.status === 422) {
+            logAction("422 : le workflow refuse le dispatch (branche « " + c.branch + " » invalide ou workflow non dispatchable)" + (await lireMessageErreur(r)), false);
           } else {
-            logAction("Erreur " + r.status + " : " + (await r.text()).slice(0, 120), false);
+            logAction("Erreur " + r.status + " (après 1 réessai si 5xx) : vérifie que le PAT est valide et a « Actions: Read and write »" + (await lireMessageErreur(r)), false);
           }
         } catch (e) {
-          logAction("Erreur : " + e.message, false);
+          logAction("Erreur réseau : " + e.message, false);
         } finally {
           btn.disabled = false;
         }

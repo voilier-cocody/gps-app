@@ -364,18 +364,21 @@
               : ventA != null || ventB != null
                 ? `Vent ${(ventA ?? ventB).toFixed(1)} nd`
                 : "Vent —";
+          const plageTxt =
+            `Segment : ${dDebut.toFixed(0)}–${dFin.toFixed(0)} mn du départ` +
+            (a.time && b.time ? ` · ${heureUTC(a.time).slice(11)} → ${heureUTC(b.time).slice(11)} UTC` : "");
           let contenuTooltip;
           if (danger) {
             contenuTooltip =
-              `<div class="popup-danger"><span class="titre">⚠ Danger</span><br>` +
-              `<b>${danger.label || danger.code}</b> — max ${danger.max} ${danger.unite} à ${heureUTC(danger.heureMax)}<br>` +
-              `à ${danger.distance_mn} mn du départ<br>${ventTxt}</div>`;
+              `<div class="popup-danger"><span class="titre">⚠ Danger sur ce segment</span><br>` +
+              `<b>${danger.label || danger.code}</b> — max ${danger.max} ${danger.unite} prévu à ${heureUTC(danger.heureMax)}<br>` +
+              `${plageTxt}<br>${ventTxt}</div>`;
           } else {
             const risquesTxt = risques
               .map((r) => `${r.label} : max ${r.max} ${r.unite} à ${heureUTC(r.heureMax)}`)
               .join("<br>");
             contenuTooltip =
-              `<div class="popup-meteo"><b>⛅ Météo du segment</b><br>${ventTxt}` +
+              `<div class="popup-meteo"><b>⛅ Météo du segment</b><br>${plageTxt}<br>${ventTxt}` +
               (risquesTxt ? `<br>${risquesTxt}` : "") + `</div>`;
           }
           seg.bindTooltip(contenuTooltip, { sticky: true, direction: "top" });

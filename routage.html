@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Routage prévu — carte</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.css" />
+    <style>
+      :root {
+        font-family: -apple-system, system-ui, sans-serif;
+        background: #0b1220;
+        color: #e5eaf3;
+      }
+      html, body { margin: 0; height: 100%; }
+      body { display: flex; flex-direction: column; }
+      header {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 10px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
+      }
+      header h1 { font-size: 17px; margin: 0; }
+      header a { color: #7aa2f7; font-size: 13px; text-decoration: none; }
+      #metadonnees {
+        display: flex; flex-wrap: wrap; gap: 6px 18px;
+        padding: 10px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
+        font-size: 13px;
+      }
+      #metadonnees .champ { white-space: nowrap; }
+      #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
+      #metadonnees .err { color: #f87171; }
+      #carte-conteneur { position: relative; flex: 1; }
+      #carte { width: 100%; height: 100%; }
+      #legende {
+        position: absolute; bottom: 14px; left: 14px; z-index: 1000;
+        background: rgba(19, 28, 46, .92); border: 1px solid #26324a;
+        border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.9;
+      }
+      #legende .traits { display: inline-block; width: 26px; height: 0; border-top: 4px solid; vertical-align: middle; margin-right: 8px; border-radius: 2px; }
+      .trace-normale { border-color: #2563eb; }
+      .trace-danger { border-color: #e74c3c; }
+      .popup-point { font-size: 13px; line-height: 1.7; }
+      .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
+      .popup-danger { font-size: 13px; line-height: 1.6; }
+      .popup-danger .titre { color: #e74c3c; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>⛵ Routage prévu</h1>
+      <a href="index.html">← Envoyer ma position</a>
+    </header>
+    <div id="metadonnees"><span class="champ err">Chargement du routage…</span></div>
+    <div id="carte-conteneur">
+      <div id="carte"></div>
+      <div id="legende">
+        <div><span class="traits trace-normale"></span>Route prévue</div>
+        <div><span class="traits trace-danger"></span>Section dangereuse (alerte)</div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.js"></script>
+    <script>
+      const URL_GPX = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage/routage.gpx";
+      const URL_ALERTES = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/alertes.json";
+      const NS_RTX = "https://github.com/voilier-cocody/mes-traces-gpx/routage";
+      const TOLERANCE_MN = 10;
+      const SEUIL_PROXIMITE_MN = 20;
+      const COULEUR_NORMALE = "#2563eb";
+      const COULEUR_DANGER = "#e74c3c";
+
+      const $ = (id) => document.getElementById(id);
+
+      function distanceMn(a, b) {
+        const R = 3440.065;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const dLat = toRad(b.lat - a.lat);
+        const dLon = toRad(b.lon - a.lon);
+        const h =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(h));
+      }
+
+      function relèvement(a, b) {
+        const toRad = (d) => (d * Math.PI) / 180;
+        const toDeg = (r) => (r * 180) / Math.PI;
+        const lat1 = toRad(a.lat), lat2 = toRad(b.lat);
+        const dLon = toRad(b.lon - a.lon);
+        const y = Math.sin(dLon) * Math.cos(lat2);
+        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+        return (toDeg(Math.atan2(y, x)) + 360) % 360;
+      }
+
+      function distancePointSegmentMn(p, a, b) {
+        const R = 3440.065;
+        const dAB = distanceMn(a, b);
+        if (dAB === 0) return distanceMn(p, a);
+        const dAP = distanceMn(a, p);
+        const toRad = (d) => (d * Math.PI) / 180;
+        const xt = Math.asin(Math.sin(dAP / R) * Math.sin(toRad(relèvement(a, p) - relèvement(a, b)))) * R;
+        const at = Math.acos(Math.min(1, Math.cos(dAP / R) / Math.cos(xt / R))) * R;
+        if (at >= 0 && at <= dAB) return Math.abs(xt);
+        return Math.min(dAP, distanceMn(p, b));
+      }
+
+      function dangerSurSegment(dangers, dDebut, dFin, a, b) {
+        const actifs = [];
+        for (const d of dangers) {
+          const dansPlage = d.distance_mn >= dDebut - TOLERANCE_MN && d.distance_mn <= dFin + TOLERANCE_MN;
+          const proche = d.latitude != null && d.longitude != null &&
+            distancePointSegmentMn({ lat: d.latitude, lon: d.longitude }, a, b) <= SEUIL_PROXIMITE_MN;
+          if (dansPlage || proche) actifs.push(d);
+        }
+        return actifs;
+      }
+
+      function formaterDuree(ms) {
+        const totalMin = Math.round(ms / 60000);
+        const j = Math.floor(totalMin / 1440);
+        const h = Math.floor((totalMin % 1440) / 60);
+        const m = totalMin % 60;
+        if (j > 0) return `${j} j ${h} h ${m} min`;
+        if (h > 0) return `${h} h ${m} min`;
+        return `${m} min`;
+      }
+
+      function heureUTC(iso) {
+        const d = new Date(iso);
+        const p = (n) => String(n).padStart(2, "0");
+        return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} UTC`;
+      }
+
+      function lireExtension(pt, nom) {
+        let el = pt.getElementsByTagNameNS(NS_RTX, nom)[0];
+        if (!el) el = pt.getElementsByTagName("rtx:" + nom)[0];
+        return el ? el.textContent.trim() : null;
+      }
+
+      const carte = L.map("carte", {
+        fullscreenControl: true,
+        fullscreenControlOptions: { position: "topleft" },
+      });
+
+      const vueSatellite = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxZoom: 19,
+          attribution:
+            'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+        }
+      );
+      const labelsVilles = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Esri" }
+      );
+      L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
+
+      async function charger() {
+        let gpxText, alertes = { active: true, dangersRoute: [] };
+        try {
+          const r = await fetch(URL_GPX);
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          gpxText = await r.text();
+        } catch (e) {
+          $("metadonnees").innerHTML = `<span class="champ err">Impossible de lire routage.gpx : ${e.message}</span>`;
+          return;
+        }
+        try {
+          const r = await fetch(URL_ALERTES);
+          if (r.ok) alertes = await r.json();
+        } catch (e) {
+          console.warn("alertes.json illisible, routage affiché sans alertes :", e);
+        }
+        afficher(gpxText, alertes);
+      }
+
+      function afficher(gpxText, alertes) {
+        const xml = new DOMParser().parseFromString(gpxText, "text/xml");
+        if (xml.getElementsByTagName("parsererror").length) {
+          $("metadonnees").innerHTML = `<span class="champ err">GPX illisible (erreur de parsing XML)</span>`;
+          return;
+        }
+        const racine = xml.documentElement;
+        const meta = racine.getElementsByTagName("metadata")[0];
+        const nomRoutage = meta && meta.getElementsByTagName("name")[0] ? meta.getElementsByTagName("name")[0].textContent.trim() : "(sans nom)";
+        const heureCalcul = meta && meta.getElementsByTagName("time")[0] ? meta.getElementsByTagName("time")[0].textContent.trim() : null;
+
+        const trkpts = Array.from(racine.getElementsByTagName("trkpt"));
+        const points = trkpts.map((pt) => {
+          const timeEl = pt.getElementsByTagName("time")[0];
+          return {
+            lat: parseFloat(pt.getAttribute("lat")),
+            lon: parseFloat(pt.getAttribute("lon")),
+            time: timeEl ? timeEl.textContent.trim() : null,
+            cap: lireExtension(pt, "cap"),
+            twa: lireExtension(pt, "twa"),
+            vent: lireExtension(pt, "vent_nd"),
+            vitesse: lireExtension(pt, "vitesse_nd"),
+          };
+        });
+
+        let distTotale = 0;
+        const distCum = [0];
+        for (let i = 1; i < points.length; i++) {
+          distTotale += distanceMn(points[i - 1], points[i]);
+          distCum.push(distTotale);
+        }
+        const dureeMs =
+          points.length > 1 && points[0].time && points[points.length - 1].time
+            ? new Date(points[points.length - 1].time) - new Date(points[0].time)
+            : 0;
+
+        $("metadonnees").innerHTML = [
+          ["Routage", nomRoutage],
+          ["Calculé le", heureCalcul ? heureUTC(heureCalcul) : "—"],
+          ["Créateur", racine.getAttribute("creator") || "—"],
+          ["GPX", racine.getAttribute("version") || "—"],
+          ["Points", String(points.length)],
+          ["Distance", distTotale.toFixed(1) + " mn"],
+          ["Durée estimée", dureeMs > 0 ? formaterDuree(dureeMs) : "—"],
+        ]
+          .map(([k, v]) => `<span class="champ"><b>${k}</b>${v}</span>`)
+          .join("");
+
+        const latlngs = points.map((p) => [p.lat, p.lon]);
+        const dangers = alertes.active === false ? [] : alertes.dangersRoute || [];
+
+        for (let i = 0; i < points.length - 1; i++) {
+          const a = points[i], b = points[i + 1];
+          const dDebut = distCum[i], dFin = distCum[i + 1];
+          const actifs = dangerSurSegment(dangers, dDebut, dFin, a, b);
+          const couleur = actifs.length ? COULEUR_DANGER : COULEUR_NORMALE;
+          const seg = L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(carte);
+          if (actifs.length) {
+            const lignes = actifs
+              .map(
+                (d) =>
+                  `<b>${d.label || d.code}</b> — max ${d.max} ${d.unite} à ${heureUTC(d.heureMax)}<br>` +
+                  `à ${d.distance_mn} mn du départ`
+              )
+              .join("<br>");
+            seg.bindTooltip(`<div class="popup-danger"><span class="titre">⚠ Danger</span><br>${lignes}</div>`, {
+              sticky: true,
+              direction: "top",
+            });
+          }
+        }
+
+        points.forEach((p, i) => {
+          const contenu =
+            `<div class="popup-point">` +
+            `<div><b>Heure UTC</b>${p.time ? heureUTC(p.time) : "—"}</div>` +
+            `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}</div>` +
+            `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}</div>` +
+            `<div><b>Vent</b>${p.vent != null ? p.vent + " nd" : "—"}</div>` +
+            `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +
+            `<div><b>Distance cumulée</b>${distCum[i].toFixed(1)} mn</div>` +
+            `</div>`;
+          L.circleMarker([p.lat, p.lon], {
+            radius: 6,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: i === 0 ? "#16a34a" : COULEUR_NORMALE,
+            fillOpacity: 1,
+          })
+            .addTo(carte)
+            .bindPopup(contenu);
+        });
+
+        if (latlngs.length) carte.fitBounds(latlngs, { padding: [30, 30] });
+      }
+
+      charger();
+    </script>
+  </body>
+</html>

@@ -143,6 +143,17 @@
         return 2 * R * Math.asin(Math.sqrt(h));
       }
 
+      function depassementsPoint(p) {
+        const out = [];
+        for (const s of SEUILS_METEO) {
+          const v = p[s.champ] != null ? parseFloat(p[s.champ]) : null;
+          if (v != null && v >= s.seuil) {
+            out.push({ label: s.label, valeur: v, unite: s.unite, seuil: s.seuil });
+          }
+        }
+        return out;
+      }
+
       function depassementsSegment(a, b) {
         const out = [];
         for (const s of SEUILS_METEO) {
@@ -390,7 +401,11 @@
             radius: 6,
             color: "#ffffff",
             weight: 2,
-            fillColor: i === 0 ? "#16a34a" : COULEUR_NORMALE,
+            fillColor: depassementsPoint(p).length
+              ? COULEUR_DANGER
+              : i === 0 || estMoteur(p)
+                ? COULEUR_MOTEUR
+                : COULEUR_NORMALE,
             fillOpacity: 1,
           }).addTo(coucheRoutage);
           marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -8] });

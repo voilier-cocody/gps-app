@@ -211,15 +211,18 @@
         return fetch(url + "?v=" + Date.now(), { cache: "no-store" });
       }
 
+      let marqueurDestination = null;
+
       function afficherDestination(d) {
         if (!d || typeof d.latitude !== "number" || typeof d.longitude !== "number") return;
+        if (marqueurDestination) marqueurDestination.remove();
         const icone = L.divIcon({
           className: "marqueur-destination",
           html: "🎯",
           iconSize: [30, 30],
           iconAnchor: [15, 15],
         });
-        L.marker([d.latitude, d.longitude], { icon: icone })
+        marqueurDestination = L.marker([d.latitude, d.longitude], { icon: icone })
           .addTo(carte)
           .bindPopup(
             `<b>🎯 Destination : ${d.nom || "—"}</b><br>` +
@@ -229,11 +232,27 @@
 
       async function charger() {
         let gpxText, alertes = { active: true, dangersRoute: [] };
-        try {
-          const r = await fetchSansCache(URL_DESTINATION);
-          if (r.ok) afficherDestination(await r.json());
-        } catch (e) {
-          console.warn("destination.json illisible :", e);
+        const c0 = cfg();
+        if (c0.token) {
+          try {
+            const f = await lireFichier(c0, FICHIER_DESTINATION);
+            if (f) afficherDestination(JSON.parse(f.content));
+          } catch (e) {
+            console.warn("destination.json (API) illisible, repli sur raw :", e.message);
+            try {
+              const r = await fetchSansCache(URL_DESTINATION);
+              if (r.ok) afficherDestination(await r.json());
+            } catch (e2) {
+              console.warn("destination.json (raw) illisible :", e2);
+            }
+          }
+        } else {
+          try {
+            const r = await fetchSansCache(URL_DESTINATION);
+            if (r.ok) afficherDestination(await r.json());
+          } catch (e) {
+            console.warn("destination.json illisible :", e);
+          }
         }
         try {
           const r = await fetchSansCache(URL_GPX);
@@ -470,6 +489,7 @@
             }),
           });
           if (r.ok) {
+            afficherDestination(payload);
             logAction("✓ Destination « " + nom + " » enregistrée — le prochain workflow meteo.yml routera vers ce point", true);
           } else if (r.status === 403) {
             logAction("403 : le PAT a besoin de la permission « Contents: Read and write » sur " + c.repo, false);

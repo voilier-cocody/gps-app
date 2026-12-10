@@ -67,6 +67,10 @@
         font-weight: 600; cursor: pointer; background: #2563eb; color: #fff; white-space: nowrap;
       }
       .menu-carte .coords { font-size: 11px; opacity: .65; margin-top: 6px; }
+      .marqueur-destination {
+        background: none; border: none; font-size: 26px; line-height: 30px;
+        text-align: center; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
+      }
     </style>
   </head>
   <body>
@@ -100,6 +104,7 @@
     <script>
       const URL_GPX = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage/routage.gpx";
       const URL_ALERTES = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/alertes.json";
+      const URL_DESTINATION = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/destination.json";
       const NS_RTX = "https://github.com/voilier-cocody/mes-traces-gpx/routage";
       const TOLERANCE_MN = 10;
       const SEUIL_PROXIMITE_MN = 20;
@@ -206,8 +211,30 @@
         return fetch(url + "?v=" + Date.now(), { cache: "no-store" });
       }
 
+      function afficherDestination(d) {
+        if (!d || typeof d.latitude !== "number" || typeof d.longitude !== "number") return;
+        const icone = L.divIcon({
+          className: "marqueur-destination",
+          html: "🎯",
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+        });
+        L.marker([d.latitude, d.longitude], { icon: icone })
+          .addTo(carte)
+          .bindPopup(
+            `<b>🎯 Destination : ${d.nom || "—"}</b><br>` +
+            `${d.latitude.toFixed(5)}°, ${d.longitude.toFixed(5)}°`
+          );
+      }
+
       async function charger() {
         let gpxText, alertes = { active: true, dangersRoute: [] };
+        try {
+          const r = await fetchSansCache(URL_DESTINATION);
+          if (r.ok) afficherDestination(await r.json());
+        } catch (e) {
+          console.warn("destination.json illisible :", e);
+        }
         try {
           const r = await fetchSansCache(URL_GPX);
           if (!r.ok) throw new Error("HTTP " + r.status);

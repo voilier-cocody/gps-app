@@ -111,6 +111,7 @@
       const NS_RTX = "https://github.com/voilier-cocody/mes-traces-gpx/routage";
       const SEUILS_METEO = [
         { code: "vent_fort", label: "Vent fort", champ: "vent", seuil: 25, unite: "nd" },
+        { code: "rafales", label: "Rafales violentes", champ: "rafales", seuil: 30, unite: "nd" },
         { code: "vagues", label: "Mer très forte", champ: "vagues", seuil: 2, unite: "m" },
         { code: "houle", label: "Forte houle", champ: "houle", seuil: 2, unite: "m" },
       ];
@@ -281,6 +282,7 @@
             twa: lireExtension(pt, "twa"),
             vent: lireExtension(pt, "vent_nd"),
             ventDir: lireExtension(pt, "vent_dir_deg"),
+            rafales: lireExtension(pt, "rafales_nd"),
             vitesse: lireExtension(pt, "vitesse_nd"),
             vagues: lireExtension(pt, "vagues_m"),
             dirVagues: lireExtension(pt, "dir_vagues_deg"),
@@ -335,7 +337,11 @@
             if (va == null && vb == null) return "—";
             return `${Math.max(va ?? -Infinity, vb ?? -Infinity).toFixed(1)} m`;
           };
-          const merLine = `🌊 Vagues ${merTxt("vagues")} · Houle ${merTxt("houle")}`;
+          const rafA = a.rafales != null ? parseFloat(a.rafales) : null;
+          const rafB = b.rafales != null ? parseFloat(b.rafales) : null;
+          const rafMax = Math.max(rafA ?? -Infinity, rafB ?? -Infinity);
+          const rafTxt = rafMax > -Infinity ? `Rafales ${rafMax.toFixed(1)} nd` : "Rafales —";
+          const merLine = `🌊 Vagues ${merTxt("vagues")} · Houle ${merTxt("houle")} · ${rafTxt}`;
           const plageTxt =
             `Segment : ${dDebut.toFixed(0)}–${dFin.toFixed(0)} mn du départ` +
             (a.time && b.time ? ` · ${heureUTC(a.time).slice(11)} → ${heureUTC(b.time).slice(11)} UTC` : "");
@@ -373,6 +379,7 @@
             `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}</div>` +
             `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : ""}</div>` +
             `<div><b>Vent</b>${ventTxt}</div>` +
+            `<div><b>Rafales</b>${p.rafales != null ? p.rafales + " nd" : "—"}</div>` +
             `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +
             `<div><b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
             `<div><b>🌊 Vagues</b>${vaguesTxt}</div>` +

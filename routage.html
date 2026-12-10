@@ -222,6 +222,9 @@
         { maxZoom: 19, attribution: "Esri" }
       );
       L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
+      const coucheRoutage = L.layerGroup().addTo(carte);
+      let dernierTempsGpx = null;
+      let pollEnCours = null;
 
       function fetchSansCache(url) {
         return fetch(url + "?v=" + Date.now(), { cache: "no-store" });
@@ -288,6 +291,7 @@
       }
 
       function afficher(gpxText, alertes) {
+        coucheRoutage.clearLayers();
         const xml = new DOMParser().parseFromString(gpxText, "text/xml");
         if (xml.getElementsByTagName("parsererror").length) {
           $("metadonnees").innerHTML = `<span class="champ err">GPX illisible (erreur de parsing XML)</span>`;
@@ -297,6 +301,7 @@
         const meta = racine.getElementsByTagName("metadata")[0];
         const nomRoutage = meta && meta.getElementsByTagName("name")[0] ? meta.getElementsByTagName("name")[0].textContent.trim() : "(sans nom)";
         const heureCalcul = meta && meta.getElementsByTagName("time")[0] ? meta.getElementsByTagName("time")[0].textContent.trim() : null;
+        if (heureCalcul) dernierTempsGpx = heureCalcul;
 
         const trkpts = Array.from(racine.getElementsByTagName("trkpt"));
         const points = trkpts.map((pt) => {
@@ -350,7 +355,7 @@
           const danger = dangerSurSegment(dangers, dDebut, dFin, a, b);
           const auMoteur = estMoteur(a) || estMoteur(b);
           const couleur = danger ? COULEUR_DANGER : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
-          const seg = L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(carte);
+          const seg = L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
           const ventA = a.vent != null ? parseFloat(a.vent) : null;
           const ventB = b.vent != null ? parseFloat(b.vent) : null;
           const ventTxt =
@@ -407,7 +412,7 @@
             weight: 2,
             fillColor: i === 0 ? "#16a34a" : COULEUR_NORMALE,
             fillOpacity: 1,
-          }).addTo(carte);
+          }).addTo(coucheRoutage);
           marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -8] });
           marqueur.on("mouseover", () => marqueur.openTooltip());
           marqueur.on("mouseout", () => marqueur.closeTooltip());
@@ -465,6 +470,38 @@
         return { sha: j.sha, content: decodeBase64(j.content) };
       }
 
+      function lancerPolling() {
+        if (pollEnCours) clearInterval(pollEnCours);
+        let tentatives = 0;
+        const maxTentatives = 24;
+        pollEnCours = setInterval(async () => {
+          tentatives++;
+          try {
+            const r = await fetchSansCache(URL_GPX);
+            if (r.ok) {
+              const texte = await r.text();
+              const m = texte.match(/<metadata><time>([^<]*)<\/time>/);
+              if (m && dernierTempsGpx && m[1] !== dernierTempsGpx) {
+                clearInterval(pollEnCours);
+                pollEnCours = null;
+                logAction("✓ Nouveau routage détecté (calcul du " + m[1] + ") — rechargement de la carte…", true);
+                await charger();
+                return;
+              }
+            }
+          } catch (e) {
+            console.warn("poll routage.gpx :", e.message);
+          }
+          if (tentatives >= maxTentatives) {
+            clearInterval(pollEnCours);
+            pollEnCours = null;
+            logAction("⏳ Pas de nouveau routage après 12 min — recharge la page manuellement.", false);
+          } else {
+            logAction(`⏳ Attente du nouveau routage… (${tentatives}/${maxTentatives})`, true);
+          }
+        }, 30000);
+      }
+
       async function relancerWorkflow() {
         const c = cfg();
         if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
@@ -478,7 +515,8 @@
             body: JSON.stringify({ ref: c.branch }),
           });
           if (r.status === 204) {
-            logAction("✓ Workflow " + FICHIER_WORKFLOW + " relancé sur « " + c.branch + " » — nouveau routage dans quelques minutes", true);
+            logAction("✓ Workflow " + FICHIER_WORKFLOW + " relancé sur « " + c.branch + " » — surveillance du nouveau routage toutes les 30 s…", true);
+            lancerPolling();
           } else if (r.status === 403) {
             logAction("403 : le PAT a besoin de la permission « Actions: Read and write » sur " + c.repo, false);
           } else if (r.status === 404) {

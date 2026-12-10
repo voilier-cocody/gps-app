@@ -58,6 +58,7 @@
       #legende .traits { display: inline-block; width: 26px; height: 0; border-top: 4px solid; vertical-align: middle; margin-right: 8px; border-radius: 2px; }
       .trace-normale { border-color: #2563eb; }
       .trace-danger { border-color: #e74c3c; }
+      .trace-moteur { border-color: #16a34a; }
       .popup-point { font-size: 13px; line-height: 1.7; }
       .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
       .popup-danger { font-size: 13px; line-height: 1.6; }
@@ -94,7 +95,8 @@
     <div id="carte-conteneur">
       <div id="carte"></div>
       <div id="legende">
-        <div><span class="traits trace-normale"></span>Route prévue</div>
+        <div><span class="traits trace-normale"></span>Route prévue (voile)</div>
+        <div><span class="traits trace-moteur"></span>Au moteur</div>
         <div><span class="traits trace-danger"></span>Section dangereuse (alerte)</div>
       </div>
     </div>
@@ -110,6 +112,12 @@
       const SEUIL_PROXIMITE_MN = 20;
       const COULEUR_NORMALE = "#2563eb";
       const COULEUR_DANGER = "#e74c3c";
+      const COULEUR_MOTEUR = "#16a34a";
+      const VITESSE_MOTEUR_ND = 5;
+
+      function estMoteur(p) {
+        return p.vitesse != null && Math.abs(parseFloat(p.vitesse) - VITESSE_MOTEUR_ND) < 0.01;
+      }
 
       const $ = (id) => document.getElementById(id);
 
@@ -307,7 +315,8 @@
           const a = points[i], b = points[i + 1];
           const dDebut = distCum[i], dFin = distCum[i + 1];
           const danger = dangerSurSegment(dangers, dDebut, dFin, a, b);
-          const couleur = danger ? COULEUR_DANGER : COULEUR_NORMALE;
+          const auMoteur = estMoteur(a) || estMoteur(b);
+          const couleur = danger ? COULEUR_DANGER : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
           const seg = L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(carte);
           if (danger) {
             const lignes =
@@ -328,6 +337,7 @@
             `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}</div>` +
             `<div><b>Vent</b>${p.vent != null ? p.vent + " nd" : "—"}</div>` +
             `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +
+            `<div><b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
             `<div><b>Distance cumulée</b>${distCum[i].toFixed(1)} mn</div>` +
             `</div>`;
           L.circleMarker([p.lat, p.lon], {

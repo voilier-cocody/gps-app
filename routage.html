@@ -121,6 +121,12 @@
         return p.vitesse != null && Math.abs(parseFloat(p.vitesse) - VITESSE_MOTEUR_ND) < 0.01;
       }
 
+      function flecheVers(deg) {
+        if (deg == null || isNaN(deg)) return "";
+        const f = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
+        return f[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+      }
+
       const $ = (id) => document.getElementById(id);
 
       function distanceMn(a, b) {
@@ -302,7 +308,12 @@
             cap: lireExtension(pt, "cap"),
             twa: lireExtension(pt, "twa"),
             vent: lireExtension(pt, "vent_nd"),
+            ventDir: lireExtension(pt, "vent_dir_deg"),
             vitesse: lireExtension(pt, "vitesse_nd"),
+            vagues: lireExtension(pt, "vagues_m"),
+            dirVagues: lireExtension(pt, "dir_vagues_deg"),
+            houle: lireExtension(pt, "houle_m"),
+            dirHoule: lireExtension(pt, "dir_houle_deg"),
           };
         });
 
@@ -366,25 +377,40 @@
         }
 
         points.forEach((p, i) => {
+          const ventTxt =
+            p.vent != null
+              ? `${p.vent} nd` + (p.ventDir != null ? ` du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : "")
+              : "—";
+          const vaguesTxt =
+            p.vagues != null
+              ? `${p.vagues} m` + (p.dirVagues != null ? ` vers ${p.dirVagues}° ${flecheVers(parseFloat(p.dirVagues))}` : "")
+              : "—";
+          const houleTxt =
+            p.houle != null
+              ? `${p.houle} m` + (p.dirHoule != null ? ` vers ${p.dirHoule}° ${flecheVers(parseFloat(p.dirHoule))}` : "")
+              : "—";
           const contenu =
             `<div class="popup-point">` +
             `<div><b>Heure UTC</b>${p.time ? heureUTC(p.time) : "—"}</div>` +
             `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}</div>` +
-            `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}</div>` +
-            `<div><b>Vent</b>${p.vent != null ? p.vent + " nd" : "—"}</div>` +
+            `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : ""}</div>` +
+            `<div><b>Vent</b>${ventTxt}</div>` +
             `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +
             `<div><b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
+            `<div><b>🌊 Vagues</b>${vaguesTxt}</div>` +
+            `<div><b>Houle</b>${houleTxt}</div>` +
             `<div><b>Distance cumulée</b>${distCum[i].toFixed(1)} mn</div>` +
             `</div>`;
-          L.circleMarker([p.lat, p.lon], {
+          const marqueur = L.circleMarker([p.lat, p.lon], {
             radius: 6,
             color: "#ffffff",
             weight: 2,
             fillColor: i === 0 ? "#16a34a" : COULEUR_NORMALE,
             fillOpacity: 1,
-          })
-            .addTo(carte)
-            .bindPopup(contenu);
+          }).addTo(carte);
+          marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -8] });
+          marqueur.on("mouseover", () => marqueur.openTooltip());
+          marqueur.on("mouseout", () => marqueur.closeTooltip());
         });
 
         if (latlngs.length) carte.fitBounds(latlngs, { padding: [30, 30] });

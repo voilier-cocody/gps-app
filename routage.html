@@ -61,6 +61,7 @@
       .trace-moteur { border-color: #16a34a; }
       .popup-point { font-size: 13px; line-height: 1.7; }
       .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
+      .val-danger { color: #e74c3c; font-weight: 700; }
       .popup-danger { font-size: 13px; line-height: 1.6; }
       .popup-danger .titre { color: #e74c3c; font-weight: 700; }
       .popup-meteo { font-size: 13px; line-height: 1.6; }
@@ -372,25 +373,33 @@
         }
 
         points.forEach((p, i) => {
-          const ventTxt =
+          const depCodes = new Set(depassementsPoint(p).map((d) => d.code));
+          const hl = (code, txt) => (depCodes.has(code) ? `<span class="val-danger">${txt}</span>` : txt);
+          const ventTxt = hl(
+            "vent_fort",
             p.vent != null
               ? `${p.vent} nd` + (p.ventDir != null ? ` du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : "")
-              : "—";
-          const vaguesTxt =
+              : "—"
+          );
+          const vaguesTxt = hl(
+            "vagues",
             p.vagues != null
               ? `${p.vagues} m` + (p.dirVagues != null ? ` vers ${p.dirVagues}° ${flecheVers(parseFloat(p.dirVagues))}` : "")
-              : "—";
-          const houleTxt =
+              : "—"
+          );
+          const houleTxt = hl(
+            "houle",
             p.houle != null
               ? `${p.houle} m` + (p.dirHoule != null ? ` vers ${p.dirHoule}° ${flecheVers(parseFloat(p.dirHoule))}` : "")
-              : "—";
+              : "—"
+          );
           const contenu =
             `<div class="popup-point">` +
             `<div><b>Heure UTC</b>${p.time ? heureUTC(p.time) : "—"}</div>` +
             `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}</div>` +
             `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : ""}</div>` +
             `<div><b>Vent</b>${ventTxt}</div>` +
-            `<div><b>Rafales</b>${p.rafales != null ? p.rafales + " nd" : "—"}</div>` +
+            `<div><b>Rafales</b>${hl("rafales", p.rafales != null ? p.rafales + " nd" : "—")}</div>` +
             `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +
             `<div><b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
             `<div><b>🌊 Vagues</b>${vaguesTxt}</div>` +

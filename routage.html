@@ -149,7 +149,7 @@
         for (const s of SEUILS_METEO) {
           const v = p[s.champ] != null ? parseFloat(p[s.champ]) : null;
           if (v != null && v >= s.seuil) {
-            out.push({ label: s.label, valeur: v, unite: s.unite, seuil: s.seuil });
+            out.push({ code: s.code, label: s.label, valeur: v, unite: s.unite, seuil: s.seuil });
           }
         }
         return out;
@@ -162,7 +162,7 @@
           const vb = b[s.champ] != null ? parseFloat(b[s.champ]) : null;
           const vmax = Math.max(va ?? -Infinity, vb ?? -Infinity);
           if (vmax >= s.seuil) {
-            out.push({ label: s.label, valeur: vmax, unite: s.unite, seuil: s.seuil });
+            out.push({ code: s.code, label: s.label, valeur: vmax, unite: s.unite, seuil: s.seuil });
           }
         }
         return out;

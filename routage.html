@@ -178,10 +178,22 @@
         return `${m} min`;
       }
 
-      function heureUTC(iso) {
+      function fmtHeure(iso) {
         const d = new Date(iso);
         const p = (n) => String(n).padStart(2, "0");
-        return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} UTC`;
+        const utc = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} UTC`;
+        const local = d.toLocaleString("fr-FR", {
+          day: "2-digit", month: "2-digit", year: "numeric",
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+        });
+        return `${local} (${utc})`;
+      }
+
+      function fmtHeureCourte(iso) {
+        const d = new Date(iso);
+        const p = (n) => String(n).padStart(2, "0");
+        const utc = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
+        return `${p(d.getHours())}:${p(d.getMinutes())} (${utc})`;
       }
 
       function lireExtension(pt, nom) {
@@ -316,7 +328,7 @@
 
         $("metadonnees").innerHTML = [
           ["Routage", nomRoutage],
-          ["Calculé le", heureCalcul ? heureUTC(heureCalcul) : "—"],
+          ["Calculé le", heureCalcul ? fmtHeure(heureCalcul) : "—"],
           ["Créateur", racine.getAttribute("creator") || "—"],
           ["GPX", racine.getAttribute("version") || "—"],
           ["Points", String(points.length)],
@@ -356,7 +368,7 @@
           const merLine = `🌊 Vagues ${merTxt("vagues")} · Houle ${merTxt("houle")} · ${rafTxt}`;
           const plageTxt =
             `Segment : ${dDebut.toFixed(0)}–${dFin.toFixed(0)} mn du départ` +
-            (a.time && b.time ? ` · ${heureUTC(a.time).slice(11)} → ${heureUTC(b.time).slice(11)} UTC` : "");
+            (a.time && b.time ? ` · ${fmtHeureCourte(a.time)} → ${fmtHeureCourte(b.time)}` : "");
           let contenuTooltip;
           if (depassements.length) {
             const depTxt = depassements
@@ -395,7 +407,7 @@
           );
           const contenu =
             `<div class="popup-point">` +
-            `<div><b>Heure UTC</b>${p.time ? heureUTC(p.time) : "—"}</div>` +
+            `<div><b>Heure</b>${p.time ? fmtHeure(p.time) : "—"}</div>` +
             `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}</div>` +
             `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : ""}</div>` +
             `<div><b>Vent</b>${ventTxt}</div>` +

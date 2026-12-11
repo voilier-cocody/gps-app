@@ -62,10 +62,8 @@
       .popup-point { font-size: 13px; line-height: 1.7; }
       .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
       .val-danger { color: #e74c3c; font-weight: 700; }
-      .popup-danger { font-size: 13px; line-height: 1.6; }
-      .popup-danger .titre { color: #e74c3c; font-weight: 700; }
-      .popup-meteo { font-size: 13px; line-height: 1.6; }
-      .popup-meteo b { color: #7aa2f7; }
+
+
       .menu-carte button {
         padding: 8px 14px; border: none; border-radius: 8px; font-size: 13px;
         font-weight: 600; cursor: pointer; background: #2563eb; color: #fff; white-space: nowrap;
@@ -187,13 +185,6 @@
           hour: "2-digit", minute: "2-digit", second: "2-digit",
         });
         return `${local} (${utc})`;
-      }
-
-      function fmtHeureCourte(iso) {
-        const d = new Date(iso);
-        const p = (n) => String(n).padStart(2, "0");
-        const utc = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
-        return `${p(d.getHours())}:${p(d.getMinutes())} (${utc})`;
       }
 
       function lireExtension(pt, nom) {
@@ -342,46 +333,10 @@
 
         for (let i = 0; i < points.length - 1; i++) {
           const a = points[i], b = points[i + 1];
-          const dDebut = distCum[i], dFin = distCum[i + 1];
           const depassements = depassementsSegment(a, b);
           const auMoteur = estMoteur(a) || estMoteur(b);
           const couleur = depassements.length ? COULEUR_DANGER : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
-          const seg = L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
-          const ventA = a.vent != null ? parseFloat(a.vent) : null;
-          const ventB = b.vent != null ? parseFloat(b.vent) : null;
-          const ventTxt =
-            ventA != null && ventB != null
-              ? `Vent ${Math.min(ventA, ventB).toFixed(1)}–${Math.max(ventA, ventB).toFixed(1)} nd`
-              : ventA != null || ventB != null
-                ? `Vent ${(ventA ?? ventB).toFixed(1)} nd`
-                : "Vent —";
-          const merTxt = (champ) => {
-            const va = a[champ] != null ? parseFloat(a[champ]) : null;
-            const vb = b[champ] != null ? parseFloat(b[champ]) : null;
-            if (va == null && vb == null) return "—";
-            return `${Math.max(va ?? -Infinity, vb ?? -Infinity).toFixed(1)} m`;
-          };
-          const rafA = a.rafales != null ? parseFloat(a.rafales) : null;
-          const rafB = b.rafales != null ? parseFloat(b.rafales) : null;
-          const rafMax = Math.max(rafA ?? -Infinity, rafB ?? -Infinity);
-          const rafTxt = rafMax > -Infinity ? `Rafales ${rafMax.toFixed(1)} nd` : "Rafales —";
-          const merLine = `🌊 Vagues ${merTxt("vagues")} · Houle ${merTxt("houle")} · ${rafTxt}`;
-          const plageTxt =
-            `Segment : ${dDebut.toFixed(0)}–${dFin.toFixed(0)} mn du départ` +
-            (a.time && b.time ? ` · ${fmtHeureCourte(a.time)} → ${fmtHeureCourte(b.time)}` : "");
-          let contenuTooltip;
-          if (depassements.length) {
-            const depTxt = depassements
-              .map((d) => `<b>${d.label}</b> : ${d.valeur.toFixed(1)} ${d.unite} (seuil ${d.seuil} ${d.unite})`)
-              .join("<br>");
-            contenuTooltip =
-              `<div class="popup-danger"><span class="titre">⚠ Danger sur ce segment</span><br>` +
-              `${depTxt}<br>${plageTxt}<br>${ventTxt} · ${merLine}</div>`;
-          } else {
-            contenuTooltip =
-              `<div class="popup-meteo"><b>⛅ Météo du segment</b><br>${plageTxt}<br>${ventTxt} · ${merLine}</div>`;
-          }
-          seg.bindTooltip(contenuTooltip, { sticky: true, direction: "top" });
+          L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
         }
 
         points.forEach((p, i) => {

@@ -22,20 +22,8 @@
       #metadonnees .champ { white-space: nowrap; }
       #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
       #metadonnees .err { color: #f87171; }
-      #actions {
-        display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
-        padding: 10px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
-        font-size: 13px;
-      }
-      #actions .groupe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      #actions .dest-label { font-size: 13px; opacity: .8; }
-      #actions button {
-        padding: 7px 12px; border: none; border-radius: 8px; font-size: 13px;
-        font-weight: 600; cursor: pointer; background: #2563eb; color: #fff;
-      }
-      #actions button.secondaire { background: #26324a; color: #e5eaf3; }
-      #actions button:disabled { background: #33415e; color: #94a3b8; cursor: default; }
-      #actions-status { width: 100%; font-size: 12px; min-height: 16px; }
+      .dest-label { font-size: 13px; opacity: .8; }
+      #actions-status { font-size: 12px; min-height: 16px; }
       #actions-status .ok { color: #4ade80; }
       #actions-status .err { color: #f87171; }
       #carte-conteneur { position: relative; flex: 1; }
@@ -73,11 +61,7 @@
     </style>
   </head>
   <body>
-    <div id="metadonnees"><span class="champ err">Chargement du routage…</span></div>
-    <div id="actions">
-      <span id="destCourante" class="dest-label">🎯 —</span>
-      <div id="actions-status"></div>
-    </div>
+    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="destCourante" class="dest-label">🎯 —</span><span id="actions-status"></span></div>
     <div id="carte-conteneur">
       <div id="carte"></div>
       <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
@@ -255,7 +239,7 @@
           if (!r.ok) throw new Error("HTTP " + r.status);
           gpxText = await r.text();
         } catch (e) {
-          $("metadonnees").innerHTML = `<span class="champ err">Impossible de lire routage.gpx : ${e.message}</span>`;
+          $("meta-champs").innerHTML = `<span class="champ err">Impossible de lire routage.gpx : ${e.message}</span>`;
           return;
         }
         afficher(gpxText);
@@ -269,7 +253,7 @@
         $("btnNext").disabled = true;
         const xml = new DOMParser().parseFromString(gpxText, "text/xml");
         if (xml.getElementsByTagName("parsererror").length) {
-          $("metadonnees").innerHTML = `<span class="champ err">GPX illisible (erreur de parsing XML)</span>`;
+          $("meta-champs").innerHTML = `<span class="champ err">GPX illisible (erreur de parsing XML)</span>`;
           return;
         }
         const racine = xml.documentElement;
@@ -310,7 +294,7 @@
             : 0;
 
         const dernierTemps = points.length && points[points.length - 1].time ? points[points.length - 1].time : null;
-        $("metadonnees").innerHTML = [
+        $("meta-champs").innerHTML = [
           ["Distance", distTotale.toFixed(1) + " mn"],
           ["Durée", dureeMs > 0 ? formaterDuree(dureeMs) : "—"],
           ["ETA", dernierTemps ? fmtHeure(dernierTemps) : "—"],

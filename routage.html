@@ -387,6 +387,7 @@
         function allerAuPoint(i) {
           if (i < 0 || i >= marqueurs.length) return;
           if (idxNav >= 0 && marqueurs[idxNav]) marqueurs[idxNav].setStyle({ radius: 6 });
+          marqueurs.forEach((mk) => mk.closeTooltip());
           idxNav = i;
           const m = marqueurs[idxNav];
           m.setStyle({ radius: 11 });

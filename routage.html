@@ -22,7 +22,7 @@
       #metadonnees .champ { white-space: nowrap; }
       #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
       #metadonnees .err { color: #f87171; }
-      #actions-status { font-size: 12px; min-height: 16px; }
+      #actions-status { font-size: 13px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
       #actions-status .ok { color: #4ade80; }
       #actions-status .err { color: #f87171; }
       #carte-conteneur { position: relative; flex: 1; }
@@ -60,7 +60,8 @@
     </style>
   </head>
   <body>
-    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="actions-status"></span></div>
+    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span></div>
+    <div id="actions-status"></div>
     <div id="carte-conteneur">
       <div id="carte"></div>
       <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>

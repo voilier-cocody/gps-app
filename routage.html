@@ -323,11 +323,13 @@
 
         const latlngs = points.map((p) => [p.lat, p.lon]);
 
+        const couleursSegments = [];
         for (let i = 0; i < points.length - 1; i++) {
           const a = points[i], b = points[i + 1];
           const depassements = depassementsSegment(a, b);
           const auMoteur = estMoteur(a) || estMoteur(b);
           const couleur = depassements.length ? COULEUR_DANGER : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
+          couleursSegments.push(couleur);
           L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
         }
 
@@ -365,15 +367,12 @@
             `<div><b>Houle</b>${houleTxt}</div>` +
             `<div><b>Distance</b>${distCum[i].toFixed(1)} mn</div>` +
             `</div>`;
+          const couleurPoint = couleursSegments[Math.min(i, couleursSegments.length - 1)] || COULEUR_NORMALE;
           const marqueur = L.circleMarker([p.lat, p.lon], {
-            radius: 6,
-            color: "#ffffff",
-            weight: 2,
-            fillColor: depassementsPoint(p).length
-              ? COULEUR_DANGER
-              : i === 0 || estMoteur(p)
-                ? COULEUR_MOTEUR
-                : COULEUR_NORMALE,
+            radius: 2.5,
+            color: couleurPoint,
+            weight: 1,
+            fillColor: couleurPoint,
             fillOpacity: 1,
           }).addTo(coucheRoutage);
           marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -8] });
@@ -386,7 +385,7 @@
 
         function allerAuPoint(i) {
           if (i < 0 || i >= marqueurs.length) return;
-          if (idxNav >= 0 && marqueurs[idxNav]) marqueurs[idxNav].setStyle({ radius: 6 });
+          if (idxNav >= 0 && marqueurs[idxNav]) marqueurs[idxNav].setStyle({ radius: 2.5 });
           marqueurs.forEach((mk) => mk.closeTooltip());
           idxNav = i;
           const m = marqueurs[idxNav];

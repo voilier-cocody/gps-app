@@ -14,14 +14,8 @@
       }
       html, body { margin: 0; height: 100%; }
       body { display: flex; flex-direction: column; }
-      header {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 10px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
-      }
-      header h1 { font-size: 17px; margin: 0; }
-      header a { color: #7aa2f7; font-size: 13px; text-decoration: none; }
       #metadonnees {
-        display: flex; flex-wrap: wrap; gap: 6px 18px;
+        display: flex; flex-wrap: nowrap; gap: 6px 18px; white-space: nowrap; overflow: hidden;
         padding: 10px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
         font-size: 13px;
       }
@@ -50,14 +44,17 @@
         position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 1000;
         display: flex; gap: 16px;
       }
-      #nav-points button {
-        width: 104px; height: 104px; border: 1px solid #4b5563; border-radius: 24px;
-        background: rgba(107, 114, 128, .85); color: #f3f4f6; font-size: 52px;
+      #nav-points button, .bouton-carte {
+        width: 80px; height: 80px; border: 1px solid #4b5563; border-radius: 20px;
+        background: rgba(107, 114, 128, .85); color: #f3f4f6; font-size: 40px;
         font-weight: 700; cursor: pointer; line-height: 1;
         touch-action: manipulation; user-select: none; -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
       }
       #nav-points button:disabled { opacity: .35; cursor: default; }
+      .bouton-carte { position: absolute; bottom: 16px; z-index: 1000; }
+      #btnUpdate { left: 16px; }
+      #btnQuitter { right: 16px; background: rgba(185, 28, 28, .85); border-color: #7f1d1d; }
       .popup-point { font-size: 12px; line-height: 1.45; }
       .popup-point b { display: inline-block; min-width: 92px; opacity: .65; font-weight: 500; }
       .leaflet-tooltip { max-width: 230px !important; }
@@ -76,22 +73,19 @@
     </style>
   </head>
   <body>
-    <header>
-      <h1>⛵ Routage prévu</h1>
-      <a href="index.html">← Envoyer ma position</a>
-    </header>
     <div id="metadonnees"><span class="champ err">Chargement du routage…</span></div>
     <div id="actions">
-      <button id="btnWorkflow" class="secondaire" title="Déclenche le workflow meteo.yml du dépôt mes-traces-gpx (nécessite un PAT avec la permission Actions: Read and write)">🔄 Relancer le workflow météo (meteo.yml)</button>
       <span id="destCourante" class="dest-label">🎯 —</span>
       <div id="actions-status"></div>
     </div>
     <div id="carte-conteneur">
       <div id="carte"></div>
+      <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
       <div id="nav-points">
         <button id="btnPrev" title="Point précédent">‹</button>
         <button id="btnNext" title="Point suivant">›</button>
       </div>
+      <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -488,7 +482,7 @@
       async function relancerWorkflow() {
         const c = cfg();
         if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
-        const btn = $("btnWorkflow");
+        const btn = $("btnUpdate");
         btn.disabled = true;
         logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ")…", true);
         try {
@@ -596,7 +590,8 @@
         };
       });
 
-      $("btnWorkflow").onclick = relancerWorkflow;
+      $("btnUpdate").onclick = relancerWorkflow;
+      $("btnQuitter").onclick = () => { window.location.href = "index.html"; };
       chargerDestination();
 
       charger();

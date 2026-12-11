@@ -34,11 +34,7 @@
         font-size: 13px;
       }
       #actions .groupe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      #actions input {
-        padding: 6px 8px; border-radius: 6px; border: 1px solid #33415e;
-        background: #0b1220; color: #e5eaf3; font-size: 13px; width: 110px;
-      }
-      #actions input#destNom { width: 140px; }
+      #actions .dest-label { font-size: 13px; opacity: .8; }
       #actions button {
         padding: 7px 12px; border: none; border-radius: 8px; font-size: 13px;
         font-weight: 600; cursor: pointer; background: #2563eb; color: #fff;
@@ -50,15 +46,16 @@
       #actions-status .err { color: #f87171; }
       #carte-conteneur { position: relative; flex: 1; }
       #carte { width: 100%; height: 100%; }
-      #legende {
-        position: absolute; bottom: 14px; left: 14px; z-index: 1000;
-        background: rgba(19, 28, 46, .92); border: 1px solid #26324a;
-        border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.9;
+      #nav-points {
+        position: absolute; bottom: 16px; right: 16px; z-index: 1000;
+        display: flex; gap: 10px;
       }
-      #legende .traits { display: inline-block; width: 26px; height: 0; border-top: 4px solid; vertical-align: middle; margin-right: 8px; border-radius: 2px; }
-      .trace-normale { border-color: #2563eb; }
-      .trace-danger { border-color: #e74c3c; }
-      .trace-moteur { border-color: #16a34a; }
+      #nav-points button {
+        width: 52px; height: 52px; border: 1px solid #26324a; border-radius: 14px;
+        background: rgba(19, 28, 46, .92); color: #e5eaf3; font-size: 28px;
+        font-weight: 700; cursor: pointer; line-height: 1;
+      }
+      #nav-points button:disabled { opacity: .35; cursor: default; }
       .popup-point { font-size: 13px; line-height: 1.7; }
       .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
       .val-danger { color: #e74c3c; font-weight: 700; }
@@ -82,23 +79,15 @@
     </header>
     <div id="metadonnees"><span class="champ err">Chargement du routage…</span></div>
     <div id="actions">
-      <div class="groupe">
-        <button id="btnWorkflow" class="secondaire" title="Déclenche le workflow meteo.yml du dépôt mes-traces-gpx (nécessite un PAT avec la permission Actions: Read and write)">🔄 Relancer le workflow météo (meteo.yml)</button>
-      </div>
-      <div class="groupe">
-        <input id="destNom" placeholder="Nom (ex. Valence)" />
-        <input id="destLat" placeholder="Latitude" />
-        <input id="destLon" placeholder="Longitude" />
-        <button id="btnDest" class="secondaire" title="Réécrit destination.json dans le dépôt mes-traces-gpx (PAT avec Contents: Read and write)">💾 Enregistrer la destination</button>
-      </div>
+      <button id="btnWorkflow" class="secondaire" title="Déclenche le workflow meteo.yml du dépôt mes-traces-gpx (nécessite un PAT avec la permission Actions: Read and write)">🔄 Relancer le workflow météo (meteo.yml)</button>
+      <span id="destCourante" class="dest-label">🎯 —</span>
       <div id="actions-status"></div>
     </div>
     <div id="carte-conteneur">
       <div id="carte"></div>
-      <div id="legende">
-        <div><span class="traits trace-normale"></span>Route prévue (voile)</div>
-        <div><span class="traits trace-moteur"></span>Au moteur</div>
-        <div><span class="traits trace-danger"></span>Section dangereuse (alerte)</div>
+      <div id="nav-points">
+        <button id="btnPrev" title="Point précédent">‹</button>
+        <button id="btnNext" title="Point suivant">›</button>
       </div>
     </div>
 
@@ -214,6 +203,8 @@
       const coucheRoutage = L.layerGroup().addTo(carte);
       let dernierTempsGpx = null;
       let pollEnCours = null;
+      let marqueurs = [];
+      let idxNav = -1;
 
       function fetchSansCache(url) {
         return fetch(url + "?v=" + Date.now(), { cache: "no-store" });
@@ -275,6 +266,10 @@
 
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
+        marqueurs = [];
+        idxNav = -1;
+        $("btnPrev").disabled = true;
+        $("btnNext").disabled = true;
         const xml = new DOMParser().parseFromString(gpxText, "text/xml");
         if (xml.getElementsByTagName("parsererror").length) {
           $("metadonnees").innerHTML = `<span class="champ err">GPX illisible (erreur de parsing XML)</span>`;
@@ -317,14 +312,11 @@
             ? new Date(points[points.length - 1].time) - new Date(points[0].time)
             : 0;
 
+        const dernierTemps = points.length && points[points.length - 1].time ? points[points.length - 1].time : null;
         $("metadonnees").innerHTML = [
-          ["Routage", nomRoutage],
-          ["Calculé le", heureCalcul ? fmtHeure(heureCalcul) : "—"],
-          ["Créateur", racine.getAttribute("creator") || "—"],
-          ["GPX", racine.getAttribute("version") || "—"],
-          ["Points", String(points.length)],
           ["Distance", distTotale.toFixed(1) + " mn"],
-          ["Durée estimée", dureeMs > 0 ? formaterDuree(dureeMs) : "—"],
+          ["Durée", dureeMs > 0 ? formaterDuree(dureeMs) : "—"],
+          ["ETA", dernierTemps ? fmtHeure(dernierTemps) : "—"],
         ]
           .map(([k, v]) => `<span class="champ"><b>${k}</b>${v}</span>`)
           .join("");
@@ -387,7 +379,24 @@
           marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -8] });
           marqueur.on("mouseover", () => marqueur.openTooltip());
           marqueur.on("mouseout", () => marqueur.closeTooltip());
+          marqueurs.push(marqueur);
         });
+
+        $("btnNext").disabled = marqueurs.length === 0;
+
+        function allerAuPoint(i) {
+          if (i < 0 || i >= marqueurs.length) return;
+          if (idxNav >= 0 && marqueurs[idxNav]) marqueurs[idxNav].setStyle({ radius: 6 });
+          idxNav = i;
+          const m = marqueurs[idxNav];
+          m.setStyle({ radius: 11 });
+          carte.panTo(m.getLatLng());
+          m.openTooltip();
+          $("btnPrev").disabled = idxNav <= 0;
+          $("btnNext").disabled = idxNav >= marqueurs.length - 1;
+        }
+        $("btnPrev").onclick = () => allerAuPoint(idxNav - 1);
+        $("btnNext").onclick = () => allerAuPoint(idxNav + 1);
 
         if (latlngs.length) carte.fitBounds(latlngs, { padding: [30, 30] });
       }
@@ -502,33 +511,32 @@
         }
       }
 
+      let destinationCourante = null;
+
+      function majLabelDestination(d) {
+        destinationCourante = d;
+        $("destCourante").textContent = "🎯 " + (d.nom || `${d.latitude.toFixed(4)}°, ${d.longitude.toFixed(4)}°`);
+      }
+
       async function chargerDestination() {
         const c = cfg();
         if (!c.token) return;
         try {
           const f = await lireFichier(c, FICHIER_DESTINATION);
           if (!f) return logAction(FICHIER_DESTINATION + " introuvable sur " + c.repo, false);
-          const d = JSON.parse(f.content);
-          $("destNom").value = d.nom || "";
-          $("destLat").value = d.latitude != null ? d.latitude : "";
-          $("destLon").value = d.longitude != null ? d.longitude : "";
-          logAction("Destination actuelle chargée depuis " + c.repo + "/" + FICHIER_DESTINATION, true);
+          majLabelDestination(JSON.parse(f.content));
         } catch (e) {
           logAction("Lecture destination : " + e.message, false);
         }
       }
 
-      async function enregistrerDestination() {
+      async function enregistrerDestination(lat, lon) {
         const c = cfg();
         if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
-        const nom = $("destNom").value.trim();
-        const lat = parseFloat($("destLat").value.replace(",", "."));
-        const lon = parseFloat($("destLon").value.replace(",", "."));
-        if (!nom || isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-          return logAction("Nom, latitude (-90..90) et longitude (-180..180) requis", false);
+        if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          return logAction("Latitude (-90..90) et longitude (-180..180) requises", false);
         }
-        const btn = $("btnDest");
-        btn.disabled = true;
+        const nom = destinationCourante && destinationCourante.nom ? destinationCourante.nom : "Destination";
         logAction("Enregistrement de la destination dans " + c.repo + "/" + FICHIER_DESTINATION + "…", true);
         try {
           const existant = await lireFichier(c, FICHIER_DESTINATION);
@@ -552,6 +560,7 @@
           });
           if (r.ok) {
             afficherDestination(payload);
+            majLabelDestination(payload);
             logAction("✓ Destination « " + nom + " » enregistrée — le prochain workflow meteo.yml routera vers ce point", true);
           } else if (r.status === 403) {
             logAction("403 : le PAT a besoin de la permission « Contents: Read and write » sur " + c.repo, false);
@@ -560,8 +569,6 @@
           }
         } catch (e) {
           logAction("Erreur : " + e.message, false);
-        } finally {
-          btn.disabled = false;
         }
       }
 
@@ -580,16 +587,13 @@
           )
           .openOn(carte);
         $("menuDestIci").onclick = () => {
-          $("destLat").value = lat.toFixed(6);
-          $("destLon").value = lon.toFixed(6);
           popupMenu.remove();
           popupMenu = null;
-          enregistrerDestination();
+          enregistrerDestination(lat, lon);
         };
       });
 
       $("btnWorkflow").onclick = relancerWorkflow;
-      $("btnDest").onclick = enregistrerDestination;
       chargerDestination();
 
       charger();

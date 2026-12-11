@@ -56,8 +56,9 @@
         font-weight: 700; cursor: pointer; line-height: 1;
       }
       #nav-points button:disabled { opacity: .35; cursor: default; }
-      .popup-point { font-size: 13px; line-height: 1.7; }
-      .popup-point b { display: inline-block; min-width: 118px; opacity: .65; font-weight: 500; }
+      .popup-point { font-size: 12px; line-height: 1.45; }
+      .popup-point b { display: inline-block; min-width: 92px; opacity: .65; font-weight: 500; }
+      .leaflet-tooltip { max-width: 230px !important; }
       .val-danger { color: #e74c3c; font-weight: 700; }
 
 
@@ -375,7 +376,7 @@
             fillColor: couleurPoint,
             fillOpacity: 1,
           }).addTo(coucheRoutage);
-          marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -8] });
+          marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -8], maxWidth: 230 });
           marqueur.on("mouseover", () => marqueur.openTooltip());
           marqueur.on("mouseout", () => marqueur.closeTooltip());
           marqueurs.push(marqueur);

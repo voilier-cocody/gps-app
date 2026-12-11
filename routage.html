@@ -363,7 +363,7 @@
             `<div><b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
             `<div><b>🌊 Vagues</b>${vaguesTxt}</div>` +
             `<div><b>Houle</b>${houleTxt}</div>` +
-            `<div><b>Distance cumulée</b>${distCum[i].toFixed(1)} mn</div>` +
+            `<div><b>Distance</b>${distCum[i].toFixed(1)} mn</div>` +
             `</div>`;
           const marqueur = L.circleMarker([p.lat, p.lon], {
             radius: 6,

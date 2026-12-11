@@ -22,7 +22,6 @@
       #metadonnees .champ { white-space: nowrap; }
       #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
       #metadonnees .err { color: #f87171; }
-      .dest-label { font-size: 13px; opacity: .8; }
       #actions-status { font-size: 12px; min-height: 16px; }
       #actions-status .ok { color: #4ade80; }
       #actions-status .err { color: #f87171; }
@@ -61,7 +60,7 @@
     </style>
   </head>
   <body>
-    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="destCourante" class="dest-label">🎯 —</span><span id="actions-status"></span></div>
+    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="actions-status"></span></div>
     <div id="carte-conteneur">
       <div id="carte"></div>
       <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
@@ -496,7 +495,6 @@
 
       function majLabelDestination(d) {
         destinationCourante = d;
-        $("destCourante").textContent = "🎯 " + (d.nom || `${d.latitude.toFixed(4)}°, ${d.longitude.toFixed(4)}°`);
       }
 
       async function chargerDestination() {

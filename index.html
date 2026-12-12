@@ -92,7 +92,7 @@
 	</div>
 
 	<div class="card">
-      <a href="routage.html" style="text-decoration:none;">
+      <a id="lien-routage" href="routage.html" style="text-decoration:none;">
         <button class="ghost" style="font-size: 16px;">🧭 Voir le routage prévu sur la carte</button>
       </a>
 	</div>
@@ -297,6 +297,10 @@
       refreshPosition();
 
       log("Prêt. Configure le dépôt puis « Envoyer ma position ».", "info");
+
+      // Lien vers la carte de routage avec anti-cache : la page est rechargée fraîche à chaque ouverture
+      const lienRoutage = document.getElementById("lien-routage");
+      if (lienRoutage) lienRoutage.href = "routage.html?v=" + Date.now();
     </script>
   </body>
 </html>

@@ -69,9 +69,9 @@
     <div id="actions-status">
       <span id="actions-texte"></span>
       <span style="margin-left:auto; display:flex; gap:12px;">
-        <label><input type="radio" name="affichage-mer" value="vent" checked /> 🌬️ Vent</label>
-        <label><input type="radio" name="affichage-mer" value="rafales" /> 💨 Rafales</label>
-        <label><input type="radio" name="affichage-mer" value="mer" /> 🌊 Mer</label>
+        <label><input type="checkbox" name="affichage" value="vent" checked /> 🌬️ Vent</label>
+        <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
+        <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
       </span>
     </div>
     <div id="carte-conteneur">
@@ -308,30 +308,34 @@
 
       let marqueurDestination = null;
 
-      // Choix radio Vent / Mer / Rafales : bascule entre les groupes de
-      // couches, mémorisé en localStorage.
-      function appliquerAffichage(mode) {
+      // Cases à cocher Vent / Rafales / Mer, combinables simultanément :
+      // chaque mode a son groupe de couches, mémorisé en localStorage (JSON).
+      const etatAffichage = { vent: true, mer: false, rafales: false };
+      function appliquerAffichage() {
         const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
         Object.keys(couches).forEach((m) => {
-          if (m === mode) carte.addLayer(couches[m]);
+          if (etatAffichage[m]) carte.addLayer(couches[m]);
           else carte.removeLayer(couches[m]);
         });
       }
 
       (function initialiserAffichage() {
-        const MODES = ["vent", "mer", "rafales"];
-        let mode = "vent";
-        try { mode = localStorage.getItem("routage-affichage") || "vent"; } catch (e) {}
-        if (MODES.indexOf(mode) === -1) mode = "vent";
-        const radio = document.querySelector('input[name="affichage-mer"][value="' + mode + '"]');
-        if (radio) radio.checked = true;
-        document.querySelectorAll('input[name="affichage-mer"]').forEach((r) => {
-          r.addEventListener("change", () => {
-            try { localStorage.setItem("routage-affichage", r.value); } catch (e) {}
-            appliquerAffichage(r.value);
+        try {
+          const brut = JSON.parse(localStorage.getItem("routage-affichage") || "null");
+          if (brut && typeof brut === "object") {
+            ["vent", "mer", "rafales"].forEach((m) => { etatAffichage[m] = brut[m] === true; });
+          }
+        } catch (e) { /* ancienne valeur texte ("vent") : on garde les défauts */ }
+        if (!etatAffichage.vent && !etatAffichage.mer && !etatAffichage.rafales) etatAffichage.vent = true;
+        document.querySelectorAll('input[name="affichage"]').forEach((cb) => {
+          cb.checked = etatAffichage[cb.value] === true;
+          cb.addEventListener("change", () => {
+            etatAffichage[cb.value] = cb.checked;
+            try { localStorage.setItem("routage-affichage", JSON.stringify(etatAffichage)); } catch (e) {}
+            appliquerAffichage();
           });
         });
-        appliquerAffichage(mode);
+        appliquerAffichage();
       })();
 
       function afficherDestination(d) {

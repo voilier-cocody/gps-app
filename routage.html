@@ -151,29 +151,29 @@
         let reste = total % 50;
         const longues = Math.floor(reste / 10);
         const courtes = Math.round((reste % 10) / 5);
-        // La pointe de la flèche est au centre (20,20) = le point ; les plumes
+        // La pointe de la flèche est au centre (22,22) = le point ; les plumes
         // restent à l'extrémité "d'où vient" le vent (haut, cap dirDeg).
-        // La tige occupe toute la moitié supérieure pour garder une longueur
-        // visuelle proche de l'ancienne barbule (icône 50 px).
-        let y = 2;
+        // Tige sur toute la moitié supérieure du viewBox 44x44 (icône 60 px,
+        // ~27 px visibles), traits fins, plumes calées pour ne pas être tronquées.
+        let y = 4;
         let plumes = "";
         for (let i = 0; i < pennants; i++) {
-          plumes += `<polygon points="20,${y} 20,${y + 7} 11.5,${y + 3.5}" fill="${couleur}"/>`;
-          y += 7;
+          plumes += `<polygon points="22,${y} 22,${y + 6} 14,${y + 3}" fill="${couleur}"/>`;
+          y += 6;
         }
         for (let i = 0; i < longues; i++) {
-          plumes += `<line x1="20" y1="${y}" x2="12.5" y2="${y - 4}" stroke="${couleur}" stroke-width="2.4" stroke-linecap="round"/>`;
-          y += 3.5;
-        }
-        for (let i = 0; i < courtes; i++) {
-          plumes += `<line x1="20" y1="${y}" x2="15" y2="${y - 3}" stroke="${couleur}" stroke-width="2.2" stroke-linecap="round"/>`;
+          plumes += `<line x1="22" y1="${y}" x2="14.5" y2="${y - 3.5}" stroke="${couleur}" stroke-width="1.6" stroke-linecap="round"/>`;
           y += 3;
         }
-        const tige = `<line x1="20" y1="1" x2="20" y2="15" stroke="${couleur}" stroke-width="2.4" stroke-linecap="round"/>`;
-        const pointe = `<polygon points="20,20 16.5,13 23.5,13" fill="${couleur}"/>`;
+        for (let i = 0; i < courtes; i++) {
+          plumes += `<line x1="22" y1="${y}" x2="17" y2="${y - 2.5}" stroke="${couleur}" stroke-width="1.4" stroke-linecap="round"/>`;
+          y += 2.5;
+        }
+        const tige = `<line x1="22" y1="2" x2="22" y2="16" stroke="${couleur}" stroke-width="1.6" stroke-linecap="round"/>`;
+        const pointe = `<polygon points="22,22 18,15 26,15" fill="${couleur}"/>`;
         return (
-          `<svg viewBox="0 0 40 40" width="60" height="60" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
-          `<g transform="rotate(${dirDeg} 20 20)">${tige}${plumes}${pointe}</g></svg>`
+          `<svg viewBox="0 0 44 44" width="60" height="60" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
+          `<g transform="rotate(${dirDeg} 22 22)">${tige}${plumes}${pointe}</g></svg>`
         );
       }
 

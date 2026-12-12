@@ -143,6 +143,9 @@
       // 1 triangle = 50 nd, 1 longue plume = 10 nd, 1 courte plume = 5 nd.
       function barbuleVentSvg(nd, dirDeg, codeSeuil, taille) {
         const t = taille || 60;
+        // Épaisseur constante quelle que soit la taille rendue (finesse conservée en x2)
+        const f = 60 / t;
+        const ep = (w) => (w * f).toFixed(2);
         const code = codeSeuil || "vent_fort";
         const s = SEUILS_METEO.find((x) => x.code === code);
         const seuil = s ? s.seuil : null;
@@ -163,14 +166,14 @@
           y += 6;
         }
         for (let i = 0; i < longues; i++) {
-          plumes += `<line x1="22" y1="${y}" x2="14.5" y2="${y - 3.5}" stroke="${couleur}" stroke-width="1.6" stroke-linecap="round"/>`;
+          plumes += `<line x1="22" y1="${y}" x2="14.5" y2="${y - 3.5}" stroke="${couleur}" stroke-width="${ep(1.6)}" stroke-linecap="round"/>`;
           y += 3;
         }
         for (let i = 0; i < courtes; i++) {
-          plumes += `<line x1="22" y1="${y}" x2="17" y2="${y - 2.5}" stroke="${couleur}" stroke-width="1.4" stroke-linecap="round"/>`;
+          plumes += `<line x1="22" y1="${y}" x2="17" y2="${y - 2.5}" stroke="${couleur}" stroke-width="${ep(1.4)}" stroke-linecap="round"/>`;
           y += 2.5;
         }
-        const tige = `<line x1="22" y1="2" x2="22" y2="16" stroke="${couleur}" stroke-width="1.6" stroke-linecap="round"/>`;
+        const tige = `<line x1="22" y1="2" x2="22" y2="16" stroke="${couleur}" stroke-width="${ep(1.6)}" stroke-linecap="round"/>`;
         const pointe = `<polygon points="22,22 18,15 26,15" fill="${couleur}"/>`;
         return (
           `<svg viewBox="0 0 44 44" width="${t}" height="${t}" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
@@ -345,10 +348,10 @@
 
       // Barbules x2 à partir d'un seuil de zoom : les divIcon ont une taille
       // fixe, on les reconstruit donc au zoomend avec la bonne taille.
-      const ZOOM_BARBULES_X2 = 12;
+      const ZOOM_BARBULES_X2 = 8;
       let pointsRoutage = [];
       function tailleBarbules() {
-        return carte.getZoom() >= ZOOM_BARBULES_X2 ? 120 : 60;
+        return carte.getZoom() > ZOOM_BARBULES_X2 ? 120 : 60;
       }
       function ajouterBarbules() {
         const t = tailleBarbules();

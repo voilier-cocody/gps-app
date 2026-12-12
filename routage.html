@@ -20,12 +20,12 @@
       #metadonnees {
         display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: nowrap;
         padding: 8px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
-        font-size: 11px;
+        font-size: 10px;
       }
       #metadonnees .champ { white-space: nowrap; }
       #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
       #metadonnees .err { color: #f87171; }
-      #actions-status { display: flex; align-items: center; gap: 12px; font-size: 11px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
+      #actions-status { display: flex; align-items: center; gap: 12px; font-size: 10px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
       #actions-status label { white-space: nowrap; cursor: pointer; }
       #actions-status .ok { color: #4ade80; }
       #actions-status .err { color: #f87171; }
@@ -70,8 +70,8 @@
       <span id="actions-texte"></span>
       <span style="margin-left:auto; display:flex; gap:12px;">
         <label><input type="radio" name="affichage-mer" value="vent" checked /> 🌬️ Vent</label>
-        <label><input type="radio" name="affichage-mer" value="mer" /> 🌊 Mer</label>
         <label><input type="radio" name="affichage-mer" value="rafales" /> 💨 Rafales</label>
+        <label><input type="radio" name="affichage-mer" value="mer" /> 🌊 Mer</label>
       </span>
     </div>
     <div id="carte-conteneur">
@@ -163,17 +163,17 @@
           const L = Math.min(56, 20 + m * 12); // longueur x2
           const bx = 48, by = 48; // les deux flèches partent du point
           const tx = bx + dx * L, ty = by + dy * L;
-          const hx1 = tx - dx * 16 + px * 8, hy1 = ty - dy * 16 + py * 8;
-          const hx2 = tx - dx * 16 - px * 8, hy2 = ty - dy * 16 - py * 8;
+          const hx1 = tx - dx * 12 + px * 6, hy1 = ty - dy * 12 + py * 6;
+          const hx2 = tx - dx * 12 - px * 6, hy2 = ty - dy * 12 - py * 6;
           return (
-            `<line x1="${bx}" y1="${by}" x2="${(tx - dx * 14).toFixed(1)}" y2="${(ty - dy * 14).toFixed(1)}" stroke="${couleur}" stroke-width="${epaisseur}" stroke-linecap="round"/>` +
+            `<line x1="${bx}" y1="${by}" x2="${(tx - dx * 10).toFixed(1)}" y2="${(ty - dy * 10).toFixed(1)}" stroke="${couleur}" stroke-width="${epaisseur}" stroke-linecap="round"/>` +
             `<polygon points="${tx.toFixed(1)},${ty.toFixed(1)} ${hx1.toFixed(1)},${hy1.toFixed(1)} ${hx2.toFixed(1)},${hy2.toFixed(1)}" fill="${couleur}"/>`
           );
         }
         return (
           `<svg viewBox="0 0 96 96" width="88" height="88" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
-          fleche(houleM, dirHoule, "#ce93d8", "houle", 7) +
-          fleche(vaguesM, dirVagues, "#4fc3f7", "vagues", 4.5) +
+          fleche(houleM, dirHoule, "#ce93d8", "houle", 2.4) +
+          fleche(vaguesM, dirVagues, "#4fc3f7", "vagues", 2.4) +
           `</svg>`
         );
       }

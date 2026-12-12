@@ -157,7 +157,9 @@
         function fleche(m, dir, couleurNormale, code, epaisseur) {
           if (m == null || dir == null || isNaN(m) || isNaN(dir)) return "";
           const couleur = m >= seuilDe(code) ? "#e74c3c" : couleurNormale;
-          const rad = (((dir % 360) + 360) % 360) * Math.PI / 180;
+          // Open-Meteo donne la direction d'où viennent vagues/houle : la flèche
+          // de propagation pointe vers dir + 180.
+          const rad = ((((dir + 180) % 360) + 360) % 360) * Math.PI / 180;
           const dx = Math.sin(rad), dy = -Math.cos(rad); // vecteur "vers le cap"
           const px = Math.cos(rad), py = Math.sin(rad);  // perpendiculaire
           const L = Math.min(56, 20 + m * 12); // longueur x2

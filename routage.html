@@ -172,7 +172,7 @@
         const tige = `<line x1="20" y1="1" x2="20" y2="15" stroke="${couleur}" stroke-width="2.4" stroke-linecap="round"/>`;
         const pointe = `<polygon points="20,20 16.5,13 23.5,13" fill="${couleur}"/>`;
         return (
-          `<svg viewBox="0 0 40 40" width="50" height="50" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
+          `<svg viewBox="0 0 40 40" width="60" height="60" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
           `<g transform="rotate(${dirDeg} 20 20)">${tige}${plumes}${pointe}</g></svg>`
         );
       }
@@ -525,8 +525,8 @@
               icon: L.divIcon({
                 className: "barbule-vent",
                 html: barbuleVentSvg(parseFloat(p.vent), parseFloat(p.ventDir), "vent_fort"),
-                iconSize: [50, 50],
-                iconAnchor: [25, 25],
+                iconSize: [60, 60],
+                iconAnchor: [30, 30],
               }),
             }).addTo(coucheVent);
           }
@@ -536,8 +536,8 @@
               icon: L.divIcon({
                 className: "barbule-vent",
                 html: barbuleVentSvg(parseFloat(p.rafales), parseFloat(p.ventDir), "rafales"),
-                iconSize: [50, 50],
-                iconAnchor: [25, 25],
+                iconSize: [60, 60],
+                iconAnchor: [30, 30],
               }),
             }).addTo(coucheRafales);
           }

@@ -436,7 +436,6 @@
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
         coucheMer.clearLayers();
-        pointsRoutage = points;
         marqueurs = [];
         idxNav = -1;
         $("btnPrev").disabled = true;
@@ -570,6 +569,7 @@
           }
         });
 
+        pointsRoutage = points;
         ajouterBarbules();
 
         $("btnNext").disabled = marqueurs.length === 0;

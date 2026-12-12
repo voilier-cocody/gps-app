@@ -316,12 +316,13 @@
       // Coque vue de dessus : goutte d'eau pointant vers le haut (étrave en y=2),
       // coupée droite à l'arrière (tableau arrière en y=21) ; mât = petit cercle
       // au tiers avant du pont (y ≈ 8.5). L'étrave suit le cap du point (rotation).
-      function coqueSvg(cap) {
+      function coqueSvg(cap, couleur) {
         const rot = (typeof cap === "number" && !isNaN(cap)) ? cap : 0;
+        const fill = couleur || "#2563eb";
         return (
           `<svg viewBox="0 0 24 24" width="36" height="36" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
           `<g transform="rotate(${rot} 12 12)">` +
-          `<path d="M12 2 C16 6 18 10 18 15 L18 21 L6 21 L6 15 C6 10 8 6 12 2 Z" fill="#e74c3c" stroke="#fff" stroke-width="1"/>` +
+          `<path d="M12 2 C16 6 18 10 18 15 L18 21 L6 21 L6 15 C6 10 8 6 12 2 Z" fill="${fill}" stroke="#fff" stroke-width="1"/>` +
           `<circle cx="12" cy="8.5" r="1.6" fill="#fff"/>` +
           `</g></svg>`
         );
@@ -602,7 +603,9 @@
           idxNav = i;
           const m = marqueurs[idxNav];
           const cap = pointsRoutage[idxNav] ? parseFloat(pointsRoutage[idxNav].cap) : 0;
-          const iconCoque = L.divIcon({ className: "barbule-vent", html: coqueSvg(cap), iconSize: [36, 36], iconAnchor: [18, 18] });
+          // La coque reprend la couleur du point : rouge (danger), vert (moteur), bleu (ok)
+          const couleurPoint = couleursSegments[Math.min(idxNav, couleursSegments.length - 1)] || COULEUR_NORMALE;
+          const iconCoque = L.divIcon({ className: "barbule-vent", html: coqueSvg(cap, couleurPoint), iconSize: [36, 36], iconAnchor: [18, 18] });
           if (!coqueMarker) {
             coqueMarker = L.marker(m.getLatLng(), {
               interactive: false,

@@ -151,9 +151,9 @@
         let reste = total % 50;
         const longues = Math.floor(reste / 10);
         const courtes = Math.round((reste % 10) / 5);
-        // La pointe de la flèche est au centre (20,24) = le point ; les plumes
+        // La pointe de la flèche est au centre (20,20) = le point ; les plumes
         // restent à l'extrémité "d'où vient" le vent (haut, cap dirDeg).
-        let y = 6;
+        let y = 4;
         let plumes = "";
         for (let i = 0; i < pennants; i++) {
           plumes += `<polygon points="20,${y} 20,${y + 7} 11.5,${y + 3.5}" fill="${couleur}"/>`;
@@ -167,11 +167,11 @@
           plumes += `<line x1="20" y1="${y}" x2="15" y2="${y - 3.5}" stroke="${couleur}" stroke-width="2.2" stroke-linecap="round"/>`;
           y += 3.5;
         }
-        const tige = `<line x1="20" y1="5" x2="20" y2="19" stroke="${couleur}" stroke-width="2.4" stroke-linecap="round"/>`;
-        const pointe = `<polygon points="20,24 16.5,17 23.5,17" fill="${couleur}"/>`;
+        const tige = `<line x1="20" y1="3" x2="20" y2="15" stroke="${couleur}" stroke-width="2.4" stroke-linecap="round"/>`;
+        const pointe = `<polygon points="20,20 16.5,13 23.5,13" fill="${couleur}"/>`;
         return (
-          `<svg viewBox="0 0 40 48" width="36" height="43" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
-          `<g transform="rotate(${dirDeg} 20 24)">${tige}${plumes}${pointe}</g></svg>`
+          `<svg viewBox="0 0 40 40" width="36" height="36" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
+          `<g transform="rotate(${dirDeg} 20 20)">${tige}${plumes}${pointe}</g></svg>`
         );
       }
 
@@ -523,8 +523,8 @@
               icon: L.divIcon({
                 className: "barbule-vent",
                 html: barbuleVentSvg(parseFloat(p.vent), parseFloat(p.ventDir), "vent_fort"),
-                iconSize: [36, 43],
-                iconAnchor: [18, 22],
+                iconSize: [36, 36],
+                iconAnchor: [18, 18],
               }),
             }).addTo(coucheVent);
           }
@@ -534,8 +534,8 @@
               icon: L.divIcon({
                 className: "barbule-vent",
                 html: barbuleVentSvg(parseFloat(p.rafales), parseFloat(p.ventDir), "rafales"),
-                iconSize: [36, 43],
-                iconAnchor: [18, 22],
+                iconSize: [36, 36],
+                iconAnchor: [18, 18],
               }),
             }).addTo(coucheRafales);
           }

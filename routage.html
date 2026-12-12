@@ -105,11 +105,37 @@
         return p.vitesse != null && Math.abs(parseFloat(p.vitesse) - VITESSE_MOTEUR_ND) < 0.01;
       }
 
-      // Rose des vents à 16 points : 327° -> "NO", 62° -> "ENE", etc.
+      // Rose des vents à 16 points : 327° -> "NNO", 62° -> "ENE", etc.
       function roseDesVents(deg) {
         if (deg == null || isNaN(deg)) return "";
         const points = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
         return points[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+      }
+
+      // Vent apparent = vent réel - vecteur vitesse du bateau (vecteurs en nœuds,
+      // x = est, y = nord). Retourne la force, la direction "d'où il vient" et
+      // l'angle au près (AWA, 0 = vent de face, 180 = vent arrière).
+      function ventApparent(cap, vitesse, tws, wdir) {
+        const rad = (d) => (d * Math.PI) / 180;
+        const vx = vitesse * Math.sin(rad(cap));
+        const vy = vitesse * Math.cos(rad(cap));
+        const tx = tws * Math.sin(rad(wdir + 180)); // le vent souffle vers wdir + 180
+        const ty = tws * Math.cos(rad(wdir + 180));
+        const ax = tx - vx, ay = ty - vy;
+        const aws = Math.hypot(ax, ay);
+        const dirApp = (((Math.atan2(ax, ay) * 180 / Math.PI) + 180) % 360 + 360) % 360;
+        let awa = Math.abs((((dirApp - cap) % 360) + 360) % 360);
+        if (awa > 180) awa = 360 - awa;
+        return { aws, dirApp, awa };
+      }
+
+      // Allure selon l'angle du vent apparent (AWA)
+      function allureDepuisAwa(awa) {
+        if (awa < 50) return "Près";
+        if (awa < 80) return "Près bon plein";
+        if (awa < 110) return "Largue";
+        if (awa < 150) return "Grand largue";
+        return "Vent arrière";
       }
 
       // Barbule de vent (convention meteo) : la tige pointe vers ou va le vent
@@ -460,6 +486,13 @@
             `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent de ${roseDesVents(parseFloat(p.ventDir))}` : ""}</div>` +
             `<div><b>Vent</b>${ventTxt}</div>` +
             `<div><b>Rafales</b>${hl("rafales", p.rafales != null ? p.rafales + " nd" : "—")}</div>` +
+            (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null
+              ? (() => {
+                  const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
+                  return `<div><b>Vent app.</b>${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)}</div>` +
+                         `<div><b>Allure</b>${allureDepuisAwa(va.awa)}</div>`;
+                })()
+              : "") +
             `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +
             `<div><b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
             `<div><b>🌊 Vagues</b>${vaguesTxt}</div>` +

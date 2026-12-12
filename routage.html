@@ -141,7 +141,8 @@
       // Barbule de vent (convention meteo) : la tige pointe vers ou va le vent
       // (dir + 180) et les plumes sont a l'extremite "d'ou vient" le vent.
       // 1 triangle = 50 nd, 1 longue plume = 10 nd, 1 courte plume = 5 nd.
-      function barbuleVentSvg(nd, dirDeg, codeSeuil) {
+      function barbuleVentSvg(nd, dirDeg, codeSeuil, taille) {
+        const t = taille || 60;
         const code = codeSeuil || "vent_fort";
         const s = SEUILS_METEO.find((x) => x.code === code);
         const seuil = s ? s.seuil : null;
@@ -172,7 +173,7 @@
         const tige = `<line x1="22" y1="2" x2="22" y2="16" stroke="${couleur}" stroke-width="1.6" stroke-linecap="round"/>`;
         const pointe = `<polygon points="22,22 18,15 26,15" fill="${couleur}"/>`;
         return (
-          `<svg viewBox="0 0 44 44" width="60" height="60" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
+          `<svg viewBox="0 0 44 44" width="${t}" height="${t}" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
           `<g transform="rotate(${dirDeg} 22 22)">${tige}${plumes}${pointe}</g></svg>`
         );
       }
@@ -342,6 +343,44 @@
         appliquerAffichage();
       })();
 
+      // Barbules x2 à partir d'un seuil de zoom : les divIcon ont une taille
+      // fixe, on les reconstruit donc au zoomend avec la bonne taille.
+      const ZOOM_BARBULES_X2 = 12;
+      let pointsRoutage = [];
+      function tailleBarbules() {
+        return carte.getZoom() >= ZOOM_BARBULES_X2 ? 120 : 60;
+      }
+      function ajouterBarbules() {
+        const t = tailleBarbules();
+        coucheVent.clearLayers();
+        coucheRafales.clearLayers();
+        pointsRoutage.forEach((p) => {
+          if (p.vent != null && p.ventDir != null) {
+            L.marker([p.lat, p.lon], {
+              interactive: false,
+              icon: L.divIcon({
+                className: "barbule-vent",
+                html: barbuleVentSvg(parseFloat(p.vent), parseFloat(p.ventDir), "vent_fort", t),
+                iconSize: [t, t],
+                iconAnchor: [t / 2, t / 2],
+              }),
+            }).addTo(coucheVent);
+          }
+          if (p.rafales != null && p.ventDir != null) {
+            L.marker([p.lat, p.lon], {
+              interactive: false,
+              icon: L.divIcon({
+                className: "barbule-vent",
+                html: barbuleVentSvg(parseFloat(p.rafales), parseFloat(p.ventDir), "rafales", t),
+                iconSize: [t, t],
+                iconAnchor: [t / 2, t / 2],
+              }),
+            }).addTo(coucheRafales);
+          }
+        });
+      }
+      carte.on("zoomend", ajouterBarbules);
+
       function afficherDestination(d) {
         if (!d || typeof d.latitude !== "number" || typeof d.longitude !== "number") return;
         if (marqueurDestination) marqueurDestination.remove();
@@ -396,9 +435,8 @@
 
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
-        coucheVent.clearLayers();
         coucheMer.clearLayers();
-        coucheRafales.clearLayers();
+        pointsRoutage = points;
         marqueurs = [];
         idxNav = -1;
         $("btnPrev").disabled = true;
@@ -519,28 +557,6 @@
           marqueur.on("mouseover", () => marqueur.openTooltip());
           marqueur.on("mouseout", () => marqueur.closeTooltip());
           marqueurs.push(marqueur);
-          if (p.vent != null && p.ventDir != null) {
-            L.marker([p.lat, p.lon], {
-              interactive: false,
-              icon: L.divIcon({
-                className: "barbule-vent",
-                html: barbuleVentSvg(parseFloat(p.vent), parseFloat(p.ventDir), "vent_fort"),
-                iconSize: [60, 60],
-                iconAnchor: [30, 30],
-              }),
-            }).addTo(coucheVent);
-          }
-          if (p.rafales != null && p.ventDir != null) {
-            L.marker([p.lat, p.lon], {
-              interactive: false,
-              icon: L.divIcon({
-                className: "barbule-vent",
-                html: barbuleVentSvg(parseFloat(p.rafales), parseFloat(p.ventDir), "rafales"),
-                iconSize: [60, 60],
-                iconAnchor: [30, 30],
-              }),
-            }).addTo(coucheRafales);
-          }
           if (p.vagues != null || p.dirVagues != null || p.houle != null || p.dirHoule != null) {
             L.marker([p.lat, p.lon], {
               interactive: false,
@@ -553,6 +569,8 @@
             }).addTo(coucheMer);
           }
         });
+
+        ajouterBarbules();
 
         $("btnNext").disabled = marqueurs.length === 0;
 

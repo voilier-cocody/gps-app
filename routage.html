@@ -18,14 +18,14 @@
       html, body { margin: 0; height: 100%; }
       body { display: flex; flex-direction: column; }
       #metadonnees {
-        display: flex; flex-wrap: nowrap; gap: 6px 18px; white-space: nowrap; overflow: hidden;
-        padding: 10px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
-        font-size: 13px;
+        display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: nowrap;
+        padding: 8px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
+        font-size: 11px;
       }
       #metadonnees .champ { white-space: nowrap; }
       #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
       #metadonnees .err { color: #f87171; }
-      #actions-status { display: flex; align-items: center; gap: 12px; font-size: 13px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
+      #actions-status { display: flex; align-items: center; gap: 12px; font-size: 11px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
       #actions-status label { white-space: nowrap; cursor: pointer; }
       #actions-status .ok { color: #4ade80; }
       #actions-status .err { color: #f87171; }
@@ -70,7 +70,8 @@
       <span id="actions-texte"></span>
       <span style="margin-left:auto; display:flex; gap:12px;">
         <label><input type="radio" name="affichage-mer" value="vent" checked /> 🌬️ Vent</label>
-        <label><input type="radio" name="affichage-mer" value="mer" /> 🌊 État de la mer</label>
+        <label><input type="radio" name="affichage-mer" value="mer" /> 🌊 Mer</label>
+        <label><input type="radio" name="affichage-mer" value="rafales" /> 💨 Rafales</label>
       </span>
     </div>
     <div id="carte-conteneur">
@@ -113,9 +114,11 @@
       // Barbule de vent (convention meteo) : la tige pointe vers ou va le vent
       // (dir + 180) et les plumes sont a l'extremite "d'ou vient" le vent.
       // 1 triangle = 50 nd, 1 longue plume = 10 nd, 1 courte plume = 5 nd.
-      function barbuleVentSvg(nd, dirDeg) {
-        const seuilVent = (SEUILS_METEO.find((x) => x.code === "vent_fort") || {}).seuil;
-        const couleur = (seuilVent != null && nd >= seuilVent) ? "#e74c3c" : "#fff";
+      function barbuleVentSvg(nd, dirDeg, codeSeuil) {
+        const code = codeSeuil || "vent_fort";
+        const s = SEUILS_METEO.find((x) => x.code === code);
+        const seuil = s ? s.seuil : null;
+        const couleur = (seuil != null && nd >= seuil) ? "#e74c3c" : "#fff";
         const total = Math.max(0, Math.round(nd / 5) * 5);
         const pennants = Math.floor(total / 50);
         let reste = total % 50;
@@ -260,6 +263,7 @@
       const coucheRoutage = L.layerGroup().addTo(carte);
       const coucheVent = L.layerGroup();
       const coucheMer = L.layerGroup();
+      const coucheRafales = L.layerGroup();
       let dernierTempsGpx = null;
       let pollEnCours = null;
       let marqueurs = [];
@@ -271,22 +275,21 @@
 
       let marqueurDestination = null;
 
-      // Choix radio Vent / État de la mer : bascule entre les deux groupes de
+      // Choix radio Vent / Mer / Rafales : bascule entre les groupes de
       // couches, mémorisé en localStorage.
       function appliquerAffichage(mode) {
-        if (mode === "mer") {
-          carte.addLayer(coucheMer);
-          carte.removeLayer(coucheVent);
-        } else {
-          carte.addLayer(coucheVent);
-          carte.removeLayer(coucheMer);
-        }
+        const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
+        Object.keys(couches).forEach((m) => {
+          if (m === mode) carte.addLayer(couches[m]);
+          else carte.removeLayer(couches[m]);
+        });
       }
 
       (function initialiserAffichage() {
+        const MODES = ["vent", "mer", "rafales"];
         let mode = "vent";
         try { mode = localStorage.getItem("routage-affichage") || "vent"; } catch (e) {}
-        if (mode !== "mer") mode = "vent";
+        if (MODES.indexOf(mode) === -1) mode = "vent";
         const radio = document.querySelector('input[name="affichage-mer"][value="' + mode + '"]');
         if (radio) radio.checked = true;
         document.querySelectorAll('input[name="affichage-mer"]').forEach((r) => {
@@ -354,6 +357,7 @@
         coucheRoutage.clearLayers();
         coucheVent.clearLayers();
         coucheMer.clearLayers();
+        coucheRafales.clearLayers();
         marqueurs = [];
         idxNav = -1;
         $("btnPrev").disabled = true;
@@ -472,11 +476,22 @@
               interactive: false,
               icon: L.divIcon({
                 className: "barbule-vent",
-                html: barbuleVentSvg(parseFloat(p.vent), parseFloat(p.ventDir)),
+                html: barbuleVentSvg(parseFloat(p.vent), parseFloat(p.ventDir), "vent_fort"),
                 iconSize: [36, 36],
                 iconAnchor: [18, 18],
               }),
             }).addTo(coucheVent);
+          }
+          if (p.rafales != null && p.ventDir != null) {
+            L.marker([p.lat, p.lon], {
+              interactive: false,
+              icon: L.divIcon({
+                className: "barbule-vent",
+                html: barbuleVentSvg(parseFloat(p.rafales), parseFloat(p.ventDir), "rafales"),
+                iconSize: [36, 36],
+                iconAnchor: [18, 18],
+              }),
+            }).addTo(coucheRafales);
           }
           if (p.vagues != null || p.dirVagues != null || p.houle != null || p.dirHoule != null) {
             L.marker([p.lat, p.lon], {

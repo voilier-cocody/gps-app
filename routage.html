@@ -173,11 +173,11 @@
           plumes += `<line x1="22" y1="${y}" x2="17" y2="${y - 2.5}" stroke="${couleur}" stroke-width="${ep(1.4)}" stroke-linecap="round"/>`;
           y += 2.5;
         }
-        const tige = `<line x1="22" y1="2" x2="22" y2="16" stroke="${couleur}" stroke-width="${ep(1.6)}" stroke-linecap="round"/>`;
-        const pointe = `<polygon points="22,22 18,15 26,15" fill="${couleur}"/>`;
+        // Barbule standard : tige jusqu'au centre (le point) + plumes, sans pointe de flèche
+        const tige = `<line x1="22" y1="2" x2="22" y2="22" stroke="${couleur}" stroke-width="${ep(1.6)}" stroke-linecap="round"/>`;
         return (
           `<svg viewBox="0 0 44 44" width="${t}" height="${t}" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
-          `<g transform="rotate(${dirDeg} 22 22)">${tige}${plumes}${pointe}</g></svg>`
+          `<g transform="rotate(${dirDeg} 22 22)">${tige}${plumes}</g></svg>`
         );
       }
 

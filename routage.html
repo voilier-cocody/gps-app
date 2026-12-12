@@ -309,11 +309,19 @@
       let pollEnCours = null;
       let marqueurs = [];
       let coqueMarker = null; // icône de coque affichée sur le point courant (navigation ‹ ›)
-      const COQUE_SVG =
-        `<svg viewBox="0 0 24 24" width="36" height="36" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
-        `<line x1="12" y1="2" x2="12" y2="14" stroke="#fff" stroke-width="1.6"/>` +
-        `<polygon points="12,3 12,13 5,13" fill="#fff"/>` +
-        `<polygon points="3,15 21,15 18.5,20 5.5,20" fill="#e74c3c"/></svg>`;
+      // Coque vue de dessus : goutte d'eau pointant vers le haut (étrave en y=2),
+      // coupée droite à l'arrière (tableau arrière en y=21) ; mât = petit cercle
+      // au tiers avant du pont (y ≈ 8.5). L'étrave suit le cap du point (rotation).
+      function coqueSvg(cap) {
+        const rot = (typeof cap === "number" && !isNaN(cap)) ? cap : 0;
+        return (
+          `<svg viewBox="0 0 24 24" width="36" height="36" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
+          `<g transform="rotate(${rot} 12 12)">` +
+          `<path d="M12 2 C16 6 18 10 18 15 L18 21 L6 21 L6 15 C6 10 8 6 12 2 Z" fill="#e74c3c" stroke="#fff" stroke-width="1"/>` +
+          `<circle cx="12" cy="8.5" r="1.6" fill="#fff"/>` +
+          `</g></svg>`
+        );
+      }
       let idxNav = -1;
 
       function fetchSansCache(url) {
@@ -589,12 +597,16 @@
           marqueurs.forEach((mk) => mk.closeTooltip());
           idxNav = i;
           const m = marqueurs[idxNav];
+          const cap = pointsRoutage[idxNav] ? parseFloat(pointsRoutage[idxNav].cap) : 0;
+          const iconCoque = L.divIcon({ className: "barbule-vent", html: coqueSvg(cap), iconSize: [36, 36], iconAnchor: [18, 18] });
           if (!coqueMarker) {
             coqueMarker = L.marker(m.getLatLng(), {
               interactive: false,
               zIndexOffset: 1000,
-              icon: L.divIcon({ className: "barbule-vent", html: COQUE_SVG, iconSize: [36, 36], iconAnchor: [18, 18] }),
+              icon: iconCoque,
             }).addTo(coucheRoutage);
+          } else {
+            coqueMarker.setIcon(iconCoque);
           }
           coqueMarker.setLatLng(m.getLatLng());
           carte.panTo(m.getLatLng());

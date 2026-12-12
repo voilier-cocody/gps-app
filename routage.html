@@ -64,7 +64,12 @@
     </style>
   </head>
   <body>
-    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span></div>
+    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span>
+      <span class="champ" style="margin-left:auto; display:flex; gap:12px;">
+        <label><input type="radio" name="affichage-mer" value="vent" checked /> 🌬️ Vent</label>
+        <label><input type="radio" name="affichage-mer" value="mer" /> 🌊 État de la mer</label>
+      </span>
+    </div>
     <div id="actions-status"></div>
     <div id="carte-conteneur">
       <div id="carte"></div>
@@ -131,6 +136,33 @@
         return (
           `<svg viewBox="0 0 40 40" width="36" height="36" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
           `<g transform="rotate(${dirDeg} 20 20)">${tige}${plumes}${pointe}</g></svg>`
+        );
+      }
+
+      // Flèches "état de la mer" : mer du vent (vagues_m, vers dir_vagues_deg) et
+      // houle (houle_m, vers dir_houle_deg). Longueur selon la hauteur en mètres,
+      // base décalée perpendiculairement pour distinguer les deux flèches.
+      function flecheMerSvg(vaguesM, dirVagues, houleM, dirHoule) {
+        function fleche(m, dir, couleur, decalage) {
+          if (m == null || dir == null || isNaN(m) || isNaN(dir)) return "";
+          const rad = (((dir % 360) + 360) % 360) * Math.PI / 180;
+          const dx = Math.sin(rad), dy = -Math.cos(rad); // vecteur "vers le cap"
+          const px = Math.cos(rad), py = Math.sin(rad);  // perpendiculaire
+          const L = Math.min(30, 10 + m * 6);
+          const bx = 24 + px * decalage, by = 24 + py * decalage;
+          const tx = bx + dx * L, ty = by + dy * L;
+          const hx1 = tx - dx * 8 + px * 4, hy1 = ty - dy * 8 + py * 4;
+          const hx2 = tx - dx * 8 - px * 4, hy2 = ty - dy * 8 - py * 4;
+          return (
+            `<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${(tx - dx * 7).toFixed(1)}" y2="${(ty - dy * 7).toFixed(1)}" stroke="${couleur}" stroke-width="2.6" stroke-linecap="round"/>` +
+            `<polygon points="${tx.toFixed(1)},${ty.toFixed(1)} ${hx1.toFixed(1)},${hy1.toFixed(1)} ${hx2.toFixed(1)},${hy2.toFixed(1)}" fill="${couleur}"/>`
+          );
+        }
+        return (
+          `<svg viewBox="0 0 48 48" width="44" height="44" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
+          fleche(vaguesM, dirVagues, "#4fc3f7", 7) +
+          fleche(houleM, dirHoule, "#ce93d8", -7) +
+          `</svg>`
         );
       }
 
@@ -217,6 +249,8 @@
       );
       L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
       const coucheRoutage = L.layerGroup().addTo(carte);
+      const coucheVent = L.layerGroup();
+      const coucheMer = L.layerGroup();
       let dernierTempsGpx = null;
       let pollEnCours = null;
       let marqueurs = [];
@@ -227,6 +261,33 @@
       }
 
       let marqueurDestination = null;
+
+      // Choix radio Vent / État de la mer : bascule entre les deux groupes de
+      // couches, mémorisé en localStorage.
+      function appliquerAffichage(mode) {
+        if (mode === "mer") {
+          carte.addLayer(coucheMer);
+          carte.removeLayer(coucheVent);
+        } else {
+          carte.addLayer(coucheVent);
+          carte.removeLayer(coucheMer);
+        }
+      }
+
+      (function initialiserAffichage() {
+        let mode = "vent";
+        try { mode = localStorage.getItem("routage-affichage") || "vent"; } catch (e) {}
+        if (mode !== "mer") mode = "vent";
+        const radio = document.querySelector('input[name="affichage-mer"][value="' + mode + '"]');
+        if (radio) radio.checked = true;
+        document.querySelectorAll('input[name="affichage-mer"]').forEach((r) => {
+          r.addEventListener("change", () => {
+            try { localStorage.setItem("routage-affichage", r.value); } catch (e) {}
+            appliquerAffichage(r.value);
+          });
+        });
+        appliquerAffichage(mode);
+      })();
 
       function afficherDestination(d) {
         if (!d || typeof d.latitude !== "number" || typeof d.longitude !== "number") return;
@@ -282,6 +343,8 @@
 
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
+        coucheVent.clearLayers();
+        coucheMer.clearLayers();
         marqueurs = [];
         idxNav = -1;
         $("btnPrev").disabled = true;
@@ -404,7 +467,18 @@
                 iconSize: [36, 36],
                 iconAnchor: [18, 18],
               }),
-            }).addTo(coucheRoutage);
+            }).addTo(coucheVent);
+          }
+          if (p.vagues != null || p.dirVagues != null || p.houle != null || p.dirHoule != null) {
+            L.marker([p.lat, p.lon], {
+              interactive: false,
+              icon: L.divIcon({
+                className: "barbule-vent",
+                html: flecheMerSvg(parseFloat(p.vagues), parseFloat(p.dirVagues), parseFloat(p.houle), parseFloat(p.dirHoule)),
+                iconSize: [44, 44],
+                iconAnchor: [22, 22],
+              }),
+            }).addTo(coucheMer);
           }
         });
 

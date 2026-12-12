@@ -515,7 +515,7 @@
             fillColor: couleurPoint,
             fillOpacity: 1,
           }).addTo(coucheRoutage);
-          marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -100], maxWidth: 230 });
+          marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -50], maxWidth: 230 });
           marqueur.on("mouseover", () => marqueur.openTooltip());
           marqueur.on("mouseout", () => marqueur.closeTooltip());
           marqueurs.push(marqueur);

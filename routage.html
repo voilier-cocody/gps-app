@@ -105,10 +105,11 @@
         return p.vitesse != null && Math.abs(parseFloat(p.vitesse) - VITESSE_MOTEUR_ND) < 0.01;
       }
 
-      function flecheVers(deg) {
+      // Rose des vents à 16 points : 327° -> "NO", 62° -> "ENE", etc.
+      function roseDesVents(deg) {
         if (deg == null || isNaN(deg)) return "";
-        const f = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
-        return f[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+        const points = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+        return points[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
       }
 
       // Barbule de vent (convention meteo) : la tige pointe vers ou va le vent
@@ -437,26 +438,26 @@
           const ventTxt = hl(
             "vent_fort",
             p.vent != null
-              ? `${p.vent} nd` + (p.ventDir != null ? ` du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : "")
+              ? `${p.vent} nd` + (p.ventDir != null ? ` de ${roseDesVents(parseFloat(p.ventDir))}` : "")
               : "—"
           );
           const vaguesTxt = hl(
             "vagues",
             p.vagues != null
-              ? `${p.vagues} m` + (p.dirVagues != null ? ` vers ${p.dirVagues}° ${flecheVers(parseFloat(p.dirVagues))}` : "")
+              ? `${p.vagues} m` + (p.dirVagues != null ? ` de ${roseDesVents(parseFloat(p.dirVagues))}` : "")
               : "—"
           );
           const houleTxt = hl(
             "houle",
             p.houle != null
-              ? `${p.houle} m` + (p.dirHoule != null ? ` vers ${p.dirHoule}° ${flecheVers(parseFloat(p.dirHoule))}` : "")
+              ? `${p.houle} m` + (p.dirHoule != null ? ` de ${roseDesVents(parseFloat(p.dirHoule))}` : "")
               : "—"
           );
           const contenu =
             `<div class="popup-point">` +
             `<div><b>Heure</b>${p.time ? fmtHeure(p.time) : "—"}</div>` +
             `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}</div>` +
-            `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent du ${p.ventDir}° ${flecheVers(parseFloat(p.ventDir) + 180)}` : ""}</div>` +
+            `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent de ${roseDesVents(parseFloat(p.ventDir))}` : ""}</div>` +
             `<div><b>Vent</b>${ventTxt}</div>` +
             `<div><b>Rafales</b>${hl("rafales", p.rafales != null ? p.rafales + " nd" : "—")}</div>` +
             `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +

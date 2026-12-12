@@ -302,6 +302,10 @@
       );
       L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
       const coucheRoutage = L.layerGroup().addTo(carte);
+      // Panneau de la coque : au-dessus de la trace (overlayPane ~400),
+      // en dessous des flèches/barbules (markerPane ~600)
+      const paneCoque = carte.createPane("coque");
+      paneCoque.style.zIndex = 500;
       const coucheVent = L.layerGroup();
       const coucheMer = L.layerGroup();
       const coucheRafales = L.layerGroup();
@@ -602,7 +606,7 @@
           if (!coqueMarker) {
             coqueMarker = L.marker(m.getLatLng(), {
               interactive: false,
-              zIndexOffset: 1000,
+              pane: "coque",
               icon: iconCoque,
             }).addTo(coucheRoutage);
           } else {

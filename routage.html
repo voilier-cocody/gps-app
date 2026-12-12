@@ -308,6 +308,12 @@
       let dernierTempsGpx = null;
       let pollEnCours = null;
       let marqueurs = [];
+      let coqueMarker = null; // icône de coque affichée sur le point courant (navigation ‹ ›)
+      const COQUE_SVG =
+        `<svg viewBox="0 0 24 24" width="36" height="36" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));">` +
+        `<line x1="12" y1="2" x2="12" y2="14" stroke="#fff" stroke-width="1.6"/>` +
+        `<polygon points="12,3 12,13 5,13" fill="#fff"/>` +
+        `<polygon points="3,15 21,15 18.5,20 5.5,20" fill="#e74c3c"/></svg>`;
       let idxNav = -1;
 
       function fetchSansCache(url) {
@@ -439,6 +445,7 @@
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
         coucheMer.clearLayers();
+        coqueMarker = null;
         marqueurs = [];
         idxNav = -1;
         $("btnPrev").disabled = true;
@@ -579,11 +586,17 @@
 
         function allerAuPoint(i) {
           if (i < 0 || i >= marqueurs.length) return;
-          if (idxNav >= 0 && marqueurs[idxNav]) marqueurs[idxNav].setStyle({ radius: 2.5 });
           marqueurs.forEach((mk) => mk.closeTooltip());
           idxNav = i;
           const m = marqueurs[idxNav];
-          m.setStyle({ radius: 11 });
+          if (!coqueMarker) {
+            coqueMarker = L.marker(m.getLatLng(), {
+              interactive: false,
+              zIndexOffset: 1000,
+              icon: L.divIcon({ className: "barbule-vent", html: COQUE_SVG, iconSize: [36, 36], iconAnchor: [18, 18] }),
+            }).addTo(coucheRoutage);
+          }
+          coqueMarker.setLatLng(m.getLatLng());
           carte.panTo(m.getLatLng());
           m.openTooltip();
           $("btnPrev").disabled = idxNav <= 0;

@@ -446,7 +446,8 @@
           console.warn("vent.json illisible, repli sur Open-Meteo direct :", e.message);
         }
         // 2) Repli : calcul direct Open-Meteo centré sur la route courante
-        const N = 21, PAS = 0.5, DEMI = (N - 1) / 2;
+        //    (même zone que vent.json côté serveur : 13 x 13 points à 0,5° = 6° x 6°)
+        const N = 13, PAS = 0.5, DEMI = (N - 1) / 2;
         const lats = [], lons = [];
         for (let k = -DEMI; k <= DEMI; k++) {
           lats.push(Number((latC + k * PAS).toFixed(3)));

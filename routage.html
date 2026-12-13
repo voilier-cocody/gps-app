@@ -410,8 +410,9 @@
             latC = (minLat + maxLat) / 2;
             lonC = (minLon + maxLon) / 2;
           }
-          // Grille 9 x 9 points, espacés de 0,5° (~50 km en latitude, ~40 km à 43°N)
-          const N = 9, PAS = 0.5, DEMI = (N - 1) / 2;
+          // Grille 13 x 13 points, espacés de 0,25° (~25 km) sur la même zone 4° x 4° :
+          // résolution doublée par rapport à la grille 9 x 9, toujours une seule requête.
+          const N = 13, PAS = 0.25, DEMI = (N - 1) / 2;
           const lats = [], lons = [];
           for (let k = -DEMI; k <= DEMI; k++) {
             lats.push(Number((latC + k * PAS).toFixed(3)));

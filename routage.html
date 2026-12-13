@@ -436,44 +436,43 @@
           return r.json();
         });
         if (!Array.isArray(reponses)) return false;
+        const avecHoraires = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) && Array.isArray(r.hourly.wind_speed_10m));
+        if (!avecHoraires) return false;
+        const times = avecHoraires.hourly.time;
 
-        // Réponse multi-points Open-Meteo : un objet par point, avec ses coordonnées
-        // et sa série horaire (hourly) de vent 10 m.
-        const points = [];
-        reponses.forEach((r) => {
-          if (!r || !r.hourly || !Array.isArray(r.hourly.wind_speed_10m)) return;
-          points.push({ lat: r.latitude, lon: r.longitude });
-        });
-        if (points.length < 4) return false;
-        const times = reponses.find((r) => r.hourly && Array.isArray(r.hourly.time)).hourly.time;
+        // Grille FIXE N x N sur les coordonnées DEMANDÉES. Open-Meteo arrondit les
+        // coordonnées renvoyées à sa propre grille modèle : s'y fier laissait des
+        // cellules vides (trous de particules). Chaque réponse est mappée au point
+        // demandé le plus proche ; les cellules encore vides sont interpolées ensuite.
+        const nx = N, ny = N;
+        const lo1 = lons[0], lo2 = lons[N - 1];
+        const la1 = lats[N - 1], la2 = lats[0]; // lats/lons croissants : la1 = nord
+        const dx = PAS, dy = PAS;
 
-        const latsUniques = [], lonsUniques = [];
-        points.forEach((p) => {
-          if (latsUniques.indexOf(p.lat) === -1) latsUniques.push(p.lat);
-          if (lonsUniques.indexOf(p.lon) === -1) lonsUniques.push(p.lon);
-        });
-        latsUniques.sort((a, b) => b - a); // du nord au sud
-        lonsUniques.sort((a, b) => a - b); // de l'ouest à l'est
-        const nx = lonsUniques.length, ny = latsUniques.length;
-        const lo1 = lonsUniques[0], lo2 = lonsUniques[nx - 1];
-        const la1 = latsUniques[0], la2 = latsUniques[ny - 1];
-        const dx = nx > 1 ? (lo2 - lo1) / (nx - 1) : 1;
-        const dy = ny > 1 ? (la1 - la2) / (ny - 1) : 1;
+        function indexLePlusProche(arr, v) {
+          let best = 0, bd = Infinity;
+          for (let i = 0; i < arr.length; i++) {
+            const d = Math.abs(arr[i] - v);
+            if (d < bd) { bd = d; best = i; }
+          }
+          return best;
+        }
 
-        // Séries horaires U/V : matrice [heure][point]
+        // Séries horaires U/V : matrice [heure][cellule], j = 0 au NORD (attendu par le plugin)
         const serieU = [], serieV = [];
         for (let h = 0; h < times.length; h++) {
-          serieU.push(new Array(nx * ny).fill(0));
-          serieV.push(new Array(nx * ny).fill(0));
+          serieU.push(new Array(nx * ny).fill(NaN));
+          serieV.push(new Array(nx * ny).fill(NaN));
         }
         reponses.forEach((r) => {
           if (!r || !r.hourly || !Array.isArray(r.hourly.wind_speed_10m)) return;
-          const idx = latsUniques.indexOf(r.latitude) * nx + lonsUniques.indexOf(r.longitude);
+          const j = N - 1 - indexLePlusProche(lats, r.latitude); // lats croissant -> j nord en premier
+          const i = indexLePlusProche(lons, r.longitude);
+          const idx = j * nx + i;
           for (let h = 0; h < times.length; h++) {
             const spd = r.hourly.wind_speed_10m[h];
             if (typeof spd !== "number") {
               // Cellule sans donnée Open-Meteo : on reporte l'heure précédente
-              // (évite un puits à 0 = particules figées invisibles)
               if (h > 0) { serieU[h][idx] = serieU[h - 1][idx]; serieV[h][idx] = serieV[h - 1][idx]; }
               continue;
             }
@@ -483,6 +482,30 @@
             serieV[h][idx] = -spd * Math.cos(d);
           }
         });
+
+        // Remplit les cellules encore NaN par la moyenne des voisins non NaN (2 passes),
+        // puis 0 en dernier recours : aucun trou dans la grille de particules.
+        for (let h = 0; h < times.length; h++) {
+          for (let pass = 0; pass < 2; pass++) {
+            for (let j = 0; j < ny; j++) {
+              for (let i = 0; i < nx; i++) {
+                const idx = j * nx + i;
+                if (!isNaN(serieU[h][idx])) continue;
+                let sU = 0, sV = 0, n = 0;
+                [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dj, di]) => {
+                  const jj = j + dj, ii = i + di;
+                  if (jj < 0 || jj >= ny || ii < 0 || ii >= nx) return;
+                  const v = serieU[h][jj * nx + ii];
+                  if (!isNaN(v)) { sU += v; sV += serieV[h][jj * nx + ii]; n++; }
+                });
+                if (n > 0) { serieU[h][idx] = sU / n; serieV[h][idx] = sV / n; }
+              }
+            }
+          }
+          for (let k = 0; k < nx * ny; k++) {
+            if (isNaN(serieU[h][k])) { serieU[h][k] = 0; serieV[h][k] = 0; }
+          }
+        }
         seriesVentHoraires = { times, u: serieU, v: serieV, nx, ny, lo1, la1, lo2, la2, dx, dy, centreLat: latC, centreLon: lonC };
 
         // Cadre de la zone couverte par la grille (hors zone = pas de particules)

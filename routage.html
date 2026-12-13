@@ -302,6 +302,12 @@
         { maxZoom: 19, attribution: "Esri" }
       );
       L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
+      // Fond sombre CARTO, affiché UNIQUEMENT quand « Vent animé » est coché :
+      // les particules colorées y sont nettement plus visibles que sur le satellite clair.
+      const fondSombre = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+      });
       const coucheRoutage = L.layerGroup().addTo(carte);
       // Panneau de la coque : au-dessus de la trace (overlayPane ~400),
       // en dessous des flèches/barbules (markerPane ~600)
@@ -357,6 +363,9 @@
           if (etatAffichage.particules) carte.addLayer(cadreGrille);
           else carte.removeLayer(cadreGrille);
         }
+        // Fond sombre sous les particules quand « Vent animé » est actif
+        if (etatAffichage.particules) carte.addLayer(fondSombre);
+        else carte.removeLayer(fondSombre);
       }
 
       (function initialiserAffichage() {

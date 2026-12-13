@@ -43,16 +43,12 @@
         -webkit-tap-highlight-color: transparent;
       }
       #nav-points button:disabled { opacity: .35; cursor: default; }
-      .bouton-carte { z-index: 1000; }
-      #menu-carte {
-        position: absolute; top: 12px; right: 12px; z-index: 1000;
-        display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-      }
-      #menu-panneau { display: flex; flex-direction: column; gap: 8px; }
-      #btnQuitter { background: rgba(185, 28, 28, .85); border-color: #7f1d1d; }
+      .bouton-carte { position: absolute; bottom: 16px; z-index: 1000; }
+      #btnUpdate { left: 16px; }
+      #btnQuitter { right: 16px; background: transparent; border-color: #7f1d1d; color: #ef4444; }
       .hidden { display: none; }
       #bandeau-point {
-        max-width: min(64vw, 420px); box-sizing: border-box;
+        max-width: min(56vw, 400px); box-sizing: border-box;
         background: rgba(19, 28, 46, .92); border: 1px solid #26324a; border-radius: 12px;
         padding: 6px 10px; font-size: 11px; line-height: 1.45; text-align: center;
         pointer-events: none;
@@ -91,18 +87,13 @@
     </div>
     <div id="carte-conteneur">
       <div id="carte"></div>
-      <div id="menu-carte">
-        <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
-        <div id="menu-panneau" class="hidden">
-          <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
-          <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
-        </div>
-      </div>
+      <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
       <div id="nav-points">
         <button id="btnPrev" title="Point précédent">‹</button>
         <div id="bandeau-point" class="hidden"></div>
         <button id="btnNext" title="Point suivant">›</button>
       </div>
+      <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1166,7 +1157,6 @@
         };
       });
 
-      $("btnMenu").onclick = () => $("menu-panneau").classList.toggle("hidden");
       $("btnUpdate").onclick = relancerWorkflow;
       $("btnQuitter").onclick = () => { window.location.href = "index.html"; };
       chargerDestination();

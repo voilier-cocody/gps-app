@@ -418,12 +418,13 @@
       }
 
       // Charge (ou recharge) les séries horaires vent sur une grille 21 x 21 points
-      // espacés de 0,5° (~50 km à 43°N), soit une zone 10° x 10° (~1100 km) centrée
-      // sur (latC, lonC) : couvre toutes les vues possibles sur la route (à
-      // l'ouverture la vue fitBounds dépasse parfois la zone 4° x 4° d'un coin).
-      // Toujours une seule requête Open-Meteo (441 points), forecast_days=4 pour alléger.
+      // espacés de 0,25° (~25 km à 43°N), soit une zone 5° x 5° (~550 km) centrée sur
+      // (latC, lonC) : couvre la vue fitBounds de la route (~2-3°) avec de la marge, et
+      // une maille 2x plus fine près des côtes où le vent tourne vite (cohérence avec
+      // les barbules au point exact). Toujours une seule requête Open-Meteo (441 points),
+      // forecast_days=4 pour alléger.
       async function chargerSeriesVent(latC, lonC) {
-        const N = 21, PAS = 0.5, DEMI = (N - 1) / 2;
+        const N = 21, PAS = 0.25, DEMI = (N - 1) / 2;
         const lats = [], lons = [];
         for (let k = -DEMI; k <= DEMI; k++) {
           lats.push(Number((latC + k * PAS).toFixed(3)));
@@ -488,7 +489,7 @@
         // Remplit les cellules encore NaN par la moyenne des voisins non NaN (2 passes),
         // puis 0 en dernier recours : aucun trou dans la grille de particules.
         for (let h = 0; h < times.length; h++) {
-          for (let pass = 0; pass < 2; pass++) {
+          for (let pass = 0; pass < 6; pass++) {
             for (let j = 0; j < ny; j++) {
               for (let i = 0; i < nx; i++) {
                 const idx = j * nx + i;

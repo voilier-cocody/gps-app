@@ -72,7 +72,7 @@
         <label><input type="checkbox" name="affichage" value="vent" checked /> 🌬️ Vent</label>
         <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
         <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
-        <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé</label>
+        <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
       </span>
     </div>
     <div id="carte-conteneur">
@@ -341,6 +341,7 @@
       const etatAffichage = { vent: true, mer: false, rafales: false, particules: false };
       let coucheParticules = null;   // couche leaflet-velocity (vent animé), créée à la demande
       let chargementParticules = null; // promesse en cours de chargement de la couche
+      let seriesVentHoraires = null; // séries horaires vent sur la grille (calage temporel sur la route)
       function appliquerAffichage() {
         const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
         Object.keys(couches).forEach((m) => {
@@ -419,7 +420,7 @@
           const urlMeteo =
             "https://api.open-meteo.com/v1/forecast?latitude=" + lats.join(",") +
             "&longitude=" + lons.join(",") +
-            "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC";
+            "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&forecast_days=7";
 
           const [, , reponses] = await Promise.all([
             chargerScriptDynamique(URL_VELOCITY_JS),
@@ -439,20 +440,14 @@
           if (typeof L.velocityLayer !== "function" || !Array.isArray(reponses)) return;
 
           // Réponse multi-points Open-Meteo : un objet par point, avec ses coordonnées
+          // et sa série horaire (hourly) de vent 10 m.
           const points = [];
           reponses.forEach((r) => {
-            if (!r || !r.current || typeof r.current.wind_speed_10m !== "number") return;
-            const spd = r.current.wind_speed_10m;
-            const dir = typeof r.current.wind_direction_10m === "number" ? r.current.wind_direction_10m : 0;
-            const d = (dir * Math.PI) / 180; // direction d'où vient le vent, depuis le nord, sens horaire
-            points.push({
-              lat: r.latitude,
-              lon: r.longitude,
-              u: -spd * Math.sin(d), // le vent souffle VERS la direction opposée
-              v: -spd * Math.cos(d),
-            });
+            if (!r || !r.hourly || !Array.isArray(r.hourly.wind_speed_10m)) return;
+            points.push({ lat: r.latitude, lon: r.longitude });
           });
           if (points.length < 4) return;
+          const times = reponses.find((r) => r.hourly && Array.isArray(r.hourly.time)).hourly.time;
 
           const latsUniques = [], lonsUniques = [];
           points.forEach((p) => {
@@ -467,24 +462,29 @@
           const dx = nx > 1 ? (lo2 - lo1) / (nx - 1) : 1;
           const dy = ny > 1 ? (la1 - la2) / (ny - 1) : 1;
 
-          const dataU = [], dataV = [];
-          for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { dataU.push(0); dataV.push(0); }
-          points.forEach((p) => {
-            const idx = latsUniques.indexOf(p.lat) * nx + lonsUniques.indexOf(p.lon);
-            dataU[idx] = p.u;
-            dataV[idx] = p.v;
+          // Séries horaires U/V sur la grille : une matrice [heure][point], pour pouvoir
+          // recaler la couche sur l'heure du point de navigation courant (setData).
+          const serieU = [], serieV = [];
+          for (let h = 0; h < times.length; h++) {
+            serieU.push(new Array(nx * ny).fill(0));
+            serieV.push(new Array(nx * ny).fill(0));
+          }
+          reponses.forEach((r) => {
+            if (!r || !r.hourly || !Array.isArray(r.hourly.wind_speed_10m)) return;
+            const idx = latsUniques.indexOf(r.latitude) * nx + lonsUniques.indexOf(r.longitude);
+            for (let h = 0; h < times.length; h++) {
+              const spd = r.hourly.wind_speed_10m[h];
+              if (typeof spd !== "number") continue;
+              const dir = typeof r.hourly.wind_direction_10m[h] === "number" ? r.hourly.wind_direction_10m[h] : 0;
+              const d = (dir * Math.PI) / 180; // direction d'où vient le vent, depuis le nord, sens horaire
+              serieU[h][idx] = -spd * Math.sin(d); // le vent souffle VERS la direction opposée
+              serieV[h][idx] = -spd * Math.cos(d);
+            }
           });
+          seriesVentHoraires = { times, u: serieU, v: serieV, nx, ny, lo1, la1, lo2, la2, dx, dy };
 
-          const header = {
-            parameterCategory: 2,
-            lo1, la1, lo2, la2, nx, ny, dx, dy,
-            refTime: new Date().toISOString(),
-          };
-          const dataVent = [
-            { header: { ...header, parameterNumber: 2 }, data: dataU },
-            { header: { ...header, parameterNumber: 3 }, data: dataV },
-          ];
-
+          // Par défaut : heure du premier point de la route (départ)
+          const heureDepart = pointsRoutage[0] && pointsRoutage[0].time ? pointsRoutage[0].time : null;
           coucheParticules = L.velocityLayer({
             displayValues: true,
             displayOptions: {
@@ -497,7 +497,7 @@
               directionString: "Dir.",
               speedString: "Vent",
             },
-            data: dataVent,
+            data: donneesVentPourHeure(heureDepart),
             // Échelle en nœuds : 0–30 nd couvre mistral et tempêtes ; au-delà tout est rouge foncé.
             // Une palette contrastée dès le départ, sinon les vents faibles restent bleu pâle.
             minVelocity: 0,
@@ -516,7 +516,48 @@
         } finally {
           chargementParticules = null;
         }
+        mettreAJourHeureParticules(heureDepartDeRoute());
         appliquerAffichage();
+      }
+
+      function heureDepartDeRoute() {
+        return pointsRoutage[0] && pointsRoutage[0].time ? pointsRoutage[0].time : null;
+      }
+
+      // Open-Meteo (timezone=UTC) renvoie "YYYY-MM-DDTHH:MM" sans Z : à parser comme UTC
+      function parseHeureUTC(t) {
+        return new Date(/Z|[+-]\d{2}:?\d{2}$/.test(t) ? t : t + "Z").getTime();
+      }
+
+      // Construit le dataVent (U/V) de la grille pour l'heure la plus proche de iso
+      function donneesVentPourHeure(iso) {
+        if (!seriesVentHoraires) return null;
+        const s = seriesVentHoraires;
+        const cible = iso ? parseHeureUTC(iso) : Date.now();
+        let h = 0, best = Infinity;
+        for (let i = 0; i < s.times.length; i++) {
+          const d = Math.abs(parseHeureUTC(s.times[i]) - cible);
+          if (d < best) { best = d; h = i; }
+        }
+        const header = {
+          parameterCategory: 2,
+          lo1: s.lo1, la1: s.la1, lo2: s.lo2, la2: s.la2,
+          nx: s.nx, ny: s.ny, dx: s.dx, dy: s.dy,
+          refTime: s.times[h],
+        };
+        return [
+          { header: { ...header, parameterNumber: 2 }, data: s.u[h] },
+          { header: { ...header, parameterNumber: 3 }, data: s.v[h] },
+        ];
+      }
+
+      // Cale la couche particules sur l'heure donnée (point de navigation courant) + label
+      function mettreAJourHeureParticules(iso) {
+        const data = donneesVentPourHeure(iso);
+        if (!data) return;
+        const label = document.getElementById("heure-vent-anime");
+        if (label) label.textContent = " · " + data[0].header.refTime.replace("T", " ").slice(0, 16) + " UTC";
+        if (coucheParticules) coucheParticules.setData(data);
       }
 
       // Barbules x2 à partir d'un seuil de zoom : les divIcon ont une taille
@@ -755,6 +796,8 @@
           if (i < 0 || i >= marqueurs.length) return;
           marqueurs.forEach((mk) => mk.closeTooltip());
           idxNav = i;
+          // Les particules de vent suivent l'heure du point de navigation courant
+          if (etatAffichage.particules) mettreAJourHeureParticules(pointsRoutage[idxNav] ? pointsRoutage[idxNav].time : null);
           const m = marqueurs[idxNav];
           const cap = pointsRoutage[idxNav] ? parseFloat(pointsRoutage[idxNav].cap) : 0;
           // La coque reprend la couleur du point : rouge (danger), vert (moteur), bleu (ok)

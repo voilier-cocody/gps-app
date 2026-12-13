@@ -36,16 +36,33 @@
         display: flex; gap: 16px;
       }
       #nav-points button, .bouton-carte {
-        width: 80px; height: 80px; border: 1px solid #4b5563; border-radius: 20px;
-        background: rgba(107, 114, 128, .85); color: #f3f4f6; font-size: 40px;
+        width: 60px; height: 60px; border: 1px solid #4b5563; border-radius: 16px;
+        background: rgba(107, 114, 128, .85); color: #f3f4f6; font-size: 30px;
         font-weight: 700; cursor: pointer; line-height: 1;
         touch-action: manipulation; user-select: none; -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
       }
       #nav-points button:disabled { opacity: .35; cursor: default; }
-      .bouton-carte { position: absolute; bottom: 16px; z-index: 1000; }
-      #btnUpdate { left: 16px; }
-      #btnQuitter { right: 16px; background: rgba(185, 28, 28, .85); border-color: #7f1d1d; }
+      .bouton-carte { z-index: 1000; }
+      #menu-carte {
+        position: absolute; top: 12px; right: 12px; z-index: 1000;
+        display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      }
+      #menu-panneau { display: flex; flex-direction: column; gap: 8px; }
+      #btnQuitter { background: rgba(185, 28, 28, .85); border-color: #7f1d1d; }
+      .hidden { display: none; }
+      #bandeau-point {
+        position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 1000;
+        max-width: min(92vw, 560px); box-sizing: border-box;
+        background: rgba(19, 28, 46, .92); border: 1px solid #26324a; border-radius: 12px;
+        padding: 8px 12px; font-size: 11px; line-height: 1.55; text-align: center;
+        pointer-events: none;
+      }
+      #bandeau-point b { opacity: .6; font-weight: 500; margin: 0 4px 0 8px; }
+      #bandeau-point .titre { font-weight: 700; font-size: 12px; }
+      #bandeau-point .danger { color: #f87171; font-weight: 700; }
+      #metadonnees .ok { color: #4ade80; }
+      #metadonnees .warn { color: #f59e0b; }
       .popup-point { font-size: 12px; line-height: 1.45; }
       .popup-point b { display: inline-block; min-width: 92px; opacity: .65; font-weight: 500; }
       .leaflet-tooltip { max-width: 230px !important; }
@@ -65,7 +82,7 @@
     </style>
   </head>
   <body>
-    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span></div>
+    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
     <div id="actions-status">
       <span id="actions-texte"></span>
       <span style="margin-left:auto; display:flex; gap:12px;">
@@ -77,12 +94,18 @@
     </div>
     <div id="carte-conteneur">
       <div id="carte"></div>
-      <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
+      <div id="menu-carte">
+        <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
+        <div id="menu-panneau" class="hidden">
+          <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
+          <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
+        </div>
+      </div>
+      <div id="bandeau-point" class="hidden"></div>
       <div id="nav-points">
         <button id="btnPrev" title="Point précédent">‹</button>
         <button id="btnNext" title="Point suivant">›</button>
       </div>
-      <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -332,6 +355,57 @@
         );
       }
       let idxNav = -1;
+      let distTotaleRoute = 0;
+      let distCumRoute = [0];
+
+      function formaterAnciennete(ms) {
+        const min = Math.round(ms / 60000);
+        if (min < 1) return "à l'instant";
+        if (min < 60) return `il y a ${min} min`;
+        const h = Math.floor(min / 60);
+        if (h < 24) return `il y a ${h} h ${min % 60} min`;
+        return `il y a ${Math.floor(h / 24)} j ${h % 24} h`;
+      }
+
+      function majFraicheur() {
+        const el = $("meta-fraicheur");
+        if (!el || !dernierTempsGpx) return;
+        const age = Date.now() - new Date(dernierTempsGpx).getTime();
+        const cls = age <= 2 * 3600e3 ? "ok" : age <= 12 * 3600e3 ? "warn" : "err";
+        el.innerHTML = `<span class="champ ${cls}"><b>Calcul</b>${fmtHeure(dernierTempsGpx)} (${formaterAnciennete(age)})</span>`;
+      }
+      setInterval(majFraicheur, 30000);
+
+      function majBandeauPoint(i) {
+        const el = $("bandeau-point");
+        if (!el) return;
+        if (i < 0 || i >= pointsRoutage.length) {
+          el.classList.add("hidden");
+          return;
+        }
+        const p = pointsRoutage[i];
+        const dep = depassementsPoint(p);
+        const hl = (code, txt) => (dep.some((d) => d.code === code) ? `<span class="danger">${txt}</span>` : txt);
+        const ventTxt = hl("vent_fort", p.vent != null
+          ? `${p.vent} nd` + (p.ventDir != null ? ` de ${roseDesVents(parseFloat(p.ventDir))}` : "")
+          : "—");
+        let allureTxt = "";
+        if (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null) {
+          const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
+          allureTxt = ` · ${allureDepuisAwa(va.awa)}`;
+        }
+        const distRest = Math.max(0, distTotaleRoute - (distCumRoute[i] || 0));
+        let html =
+          `<div><span class="titre">Point ${i + 1} / ${pointsRoutage.length}</span><b>Reste</b>${distRest.toFixed(1)} mn</div>` +
+          `<div><b>Heure</b>${p.time ? fmtHeure(p.time) : "—"}</div>` +
+          `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}<b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${allureTxt}<b>Vit.</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}<b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
+          `<div><b>Vent</b>${ventTxt}${p.rafales != null ? `<b>Rafales</b>${hl("rafales", p.rafales + " nd")}` : ""}</div>`;
+        if (dep.length) {
+          html += `<div class="danger">⚠ ${dep.map((d) => `${d.label} : ${d.valeur} ${d.unite}`).join(" · ")}</div>`;
+        }
+        el.innerHTML = html;
+        el.classList.remove("hidden");
+      }
 
       function fetchSansCache(url) {
         return fetch(url + "?v=" + Date.now(), { cache: "no-store" });
@@ -761,6 +835,7 @@
         idxNav = -1;
         $("btnPrev").disabled = true;
         $("btnNext").disabled = true;
+        majBandeauPoint(-1);
         const xml = new DOMParser().parseFromString(gpxText, "text/xml");
         if (xml.getElementsByTagName("parsererror").length) {
           $("meta-champs").innerHTML = `<span class="champ err">GPX illisible (erreur de parsing XML)</span>`;
@@ -770,7 +845,10 @@
         const meta = racine.getElementsByTagName("metadata")[0];
         const nomRoutage = meta && meta.getElementsByTagName("name")[0] ? meta.getElementsByTagName("name")[0].textContent.trim() : "(sans nom)";
         const heureCalcul = meta && meta.getElementsByTagName("time")[0] ? meta.getElementsByTagName("time")[0].textContent.trim() : null;
-        if (heureCalcul) dernierTempsGpx = heureCalcul;
+        if (heureCalcul) {
+          dernierTempsGpx = heureCalcul;
+          majFraicheur();
+        }
 
         const trkpts = Array.from(racine.getElementsByTagName("trkpt"));
         const points = trkpts.map((pt) => {
@@ -802,6 +880,8 @@
           points.length > 1 && points[0].time && points[points.length - 1].time
             ? new Date(points[points.length - 1].time) - new Date(points[0].time)
             : 0;
+        distTotaleRoute = distTotale;
+        distCumRoute = distCum;
 
         const dernierTemps = points.length && points[points.length - 1].time ? points[points.length - 1].time : null;
         $("meta-champs").innerHTML = [
@@ -900,6 +980,7 @@
           if (i < 0 || i >= marqueurs.length) return;
           marqueurs.forEach((mk) => mk.closeTooltip());
           idxNav = i;
+          majBandeauPoint(i);
           // Les particules de vent suivent l'heure du point de navigation courant
           if (etatAffichage.particules) mettreAJourHeureParticules(pointsRoutage[idxNav] ? pointsRoutage[idxNav].time : null);
           const m = marqueurs[idxNav];
@@ -1119,6 +1200,7 @@
         };
       });
 
+      $("btnMenu").onclick = () => $("menu-panneau").classList.toggle("hidden");
       $("btnUpdate").onclick = relancerWorkflow;
       $("btnQuitter").onclick = () => { window.location.href = "index.html"; };
       chargerDestination();

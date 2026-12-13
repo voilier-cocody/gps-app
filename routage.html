@@ -498,12 +498,15 @@
               speedString: "Vent",
             },
             data: dataVent,
+            // Échelle en nœuds : 0–30 nd couvre mistral et tempêtes ; au-delà tout est rouge foncé.
+            // Une palette contrastée dès le départ, sinon les vents faibles restent bleu pâle.
             minVelocity: 0,
-            maxVelocity: 45,
-            velocityScale: 0.005,
+            maxVelocity: 30,
+            // Données en nœuds (~2x les m/s) : on compense pour garder une animation fluide
+            velocityScale: 0.0025,
             particleAge: 90,
             lineWidth: 1.6,
-            colorScale: ["#deebf7", "#c6dbef", "#9ecae1", "#6baed6", "#4292c6", "#2171b5", "#08519c", "#08306b", "#cb181d", "#a50f15", "#67000d"],
+            colorScale: ["#2166ac", "#67a9cf", "#a6d96a", "#fdae61", "#f46d43", "#d73027", "#a50026"],
           });
         })();
         try {

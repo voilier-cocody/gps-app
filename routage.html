@@ -63,10 +63,6 @@
       #bandeau-point .danger { color: #f87171; font-weight: 700; }
       #metadonnees .ok { color: #4ade80; }
       #metadonnees .warn { color: #f59e0b; }
-      .popup-point { font-size: 12px; line-height: 1.45; }
-      .popup-point b { display: inline-block; min-width: 92px; opacity: .65; font-weight: 500; }
-      .leaflet-tooltip { max-width: 230px !important; }
-      .val-danger { color: #e74c3c; font-weight: 700; }
 
 
       .menu-carte button {
@@ -389,17 +385,17 @@
         const ventTxt = hl("vent_fort", p.vent != null
           ? `${p.vent} nd` + (p.ventDir != null ? ` de ${roseDesVents(parseFloat(p.ventDir))}` : "")
           : "—");
-        let allureTxt = "";
+        let vaTxt = "";
         if (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null) {
           const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
-          allureTxt = ` · ${allureDepuisAwa(va.awa)}`;
+          vaTxt = ` · <b>Vent app.</b>${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)} (${allureDepuisAwa(va.awa)})`;
         }
         const distRest = Math.max(0, distTotaleRoute - (distCumRoute[i] || 0));
         let html =
           `<div><span class="titre">Point ${i + 1} / ${pointsRoutage.length}</span><b>Reste</b>${distRest.toFixed(1)} mn</div>` +
           `<div><b>Heure</b>${p.time ? fmtHeure(p.time) : "—"}</div>` +
-          `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}<b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${allureTxt}<b>Vit.</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}<b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
-          `<div><b>Vent</b>${ventTxt}${p.rafales != null ? `<b>Rafales</b>${hl("rafales", p.rafales + " nd")}` : ""}</div>`;
+          `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}<b>Vit.</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}<b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
+          `<div><b>Vent</b>${ventTxt}${vaTxt}${p.rafales != null ? `<b>Rafales</b>${hl("rafales", p.rafales + " nd")}` : ""}</div>`;
         if (dep.length) {
           html += `<div class="danger">⚠ ${dep.map((d) => `${d.label} : ${d.valeur} ${d.unite}`).join(" · ")}</div>`;
         }
@@ -905,46 +901,6 @@
         }
 
         points.forEach((p, i) => {
-          const depCodes = new Set(depassementsPoint(p).map((d) => d.code));
-          const hl = (code, txt) => (depCodes.has(code) ? `<span class="val-danger">${txt}</span>` : txt);
-          const ventTxt = hl(
-            "vent_fort",
-            p.vent != null
-              ? `${p.vent} nd` + (p.ventDir != null ? ` de ${roseDesVents(parseFloat(p.ventDir))}` : "")
-              : "—"
-          );
-          const vaguesTxt = hl(
-            "vagues",
-            p.vagues != null
-              ? `${p.vagues} m` + (p.dirVagues != null ? ` de ${roseDesVents(parseFloat(p.dirVagues))}` : "")
-              : "—"
-          );
-          const houleTxt = hl(
-            "houle",
-            p.houle != null
-              ? `${p.houle} m` + (p.dirHoule != null ? ` de ${roseDesVents(parseFloat(p.dirHoule))}` : "")
-              : "—"
-          );
-          const contenu =
-            `<div class="popup-point">` +
-            `<div><b>Heure</b>${p.time ? fmtHeure(p.time) : "—"}</div>` +
-            `<div><b>Cap</b>${p.cap != null ? p.cap + "°" : "—"}</div>` +
-            `<div><b>TWA</b>${p.twa != null ? p.twa + "°" : "—"}${p.ventDir != null ? ` · vent de ${roseDesVents(parseFloat(p.ventDir))}` : ""}</div>` +
-            `<div><b>Vent</b>${ventTxt}</div>` +
-            `<div><b>Rafales</b>${hl("rafales", p.rafales != null ? p.rafales + " nd" : "—")}</div>` +
-            (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null
-              ? (() => {
-                  const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
-                  return `<div><b>Vent app.</b>${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)}</div>` +
-                         `<div><b>Allure</b>${allureDepuisAwa(va.awa)}</div>`;
-                })()
-              : "") +
-            `<div><b>Vitesse</b>${p.vitesse != null ? p.vitesse + " nd" : "—"}</div>` +
-            `<div><b>Mode</b>${estMoteur(p) ? "🚤 Moteur" : "⛵ Voile"}</div>` +
-            `<div><b>🌊 Vagues</b>${vaguesTxt}</div>` +
-            `<div><b>Houle</b>${houleTxt}</div>` +
-            `<div><b>Distance</b>${distCum[i].toFixed(1)} mn</div>` +
-            `</div>`;
           const couleurPoint = couleursSegments[Math.min(i, couleursSegments.length - 1)] || COULEUR_NORMALE;
           const marqueur = L.circleMarker([p.lat, p.lon], {
             radius: 2.5,
@@ -953,9 +909,6 @@
             fillColor: couleurPoint,
             fillOpacity: 1,
           }).addTo(coucheRoutage);
-          marqueur.bindTooltip(contenu, { direction: "top", offset: [0, -50], maxWidth: 230 });
-          marqueur.on("mouseover", () => marqueur.openTooltip());
-          marqueur.on("mouseout", () => marqueur.closeTooltip());
           marqueurs.push(marqueur);
           if (p.vagues != null || p.dirVagues != null || p.houle != null || p.dirHoule != null) {
             L.marker([p.lat, p.lon], {
@@ -978,7 +931,6 @@
 
         function allerAuPoint(i) {
           if (i < 0 || i >= marqueurs.length) return;
-          marqueurs.forEach((mk) => mk.closeTooltip());
           idxNav = i;
           majBandeauPoint(i);
           // Les particules de vent suivent l'heure du point de navigation courant
@@ -999,7 +951,6 @@
           }
           coqueMarker.setLatLng(m.getLatLng());
           carte.panTo(m.getLatLng());
-          m.openTooltip();
           $("btnPrev").disabled = idxNav <= 0;
           $("btnNext").disabled = idxNav >= marqueurs.length - 1;
         }

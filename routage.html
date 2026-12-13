@@ -415,11 +415,8 @@
         return { lat: 43.4, lon: 5.03 };
       }
 
-      // Charge (ou recharge) les séries horaires vent sur une grille 21 x 21 points
-      // espacés de 0,5° (~50 km à 43°N), soit une zone 10° x 10° (~1100 km) centrée
-      // sur (latC, lonC) : couvre toutes les vues possibles sur la route (à
-      // l'ouverture la vue fitBounds dépasse parfois la zone 4° x 4° d'un coin).
-      // Toujours une seule requête Open-Meteo (441 points), forecast_days=4 pour alléger.
+      // Charge (ou recharge) les séries horaires vent. Source : vent.json (workflow),
+      // sinon repli Open-Meteo sur la bbox de la route + 1° de marge (voir ci-dessous).
       async function chargerSeriesVent(latC, lonC) {
         // 1) Priorité : vent.json généré par le workflow (mêmes prévisions que le routage).
         //    On l'ignore s'il est centré à plus de 1° de la route demandée (vieux routage).
@@ -427,7 +424,8 @@
           const r = await fetchSansCache(URL_JSON_VENT);
           if (r.ok) {
             const data = await r.json();
-            const centreFichier = data && data.centre ? data.centre : null;
+            const b = data && data.bbox ? data.bbox : null;
+            const centreFichier = b ? { lat: (b.latMin + b.latMax) / 2, lon: (b.lonMin + b.lonMax) / 2 } : null;
             const tropLoin = centreFichier &&
               (Math.abs(centreFichier.lat - latC) > 1 || Math.abs(centreFichier.lon - lonC) > 1);
             if (data && Array.isArray(data.times) && Array.isArray(data.u) && typeof data.nx === "number" && !tropLoin) {
@@ -445,22 +443,39 @@
         } catch (e) {
           console.warn("vent.json illisible, repli sur Open-Meteo direct :", e.message);
         }
-        // 2) Repli : calcul direct Open-Meteo centré sur la route courante
-        const N = 21, PAS = 0.5, DEMI = (N - 1) / 2;
-        const lats = [], lons = [];
-        for (let k = -DEMI; k <= DEMI; k++) {
-          lats.push(Number((latC + k * PAS).toFixed(3)));
-          lons.push(Number((lonC + k * PAS).toFixed(3)));
+        // 2) Repli : calcul direct Open-Meteo sur la bbox de la route + 1° de marge
+        //    (même règle que vent.json côté serveur), arrondie à 0,5°. Une requête
+        //    par ligne de latitude pour rester sous la limite de volume d'Open-Meteo.
+        const PAS = 0.5, MARGE = 1;
+        let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+        if (pointsRoutage.length) {
+          pointsRoutage.forEach((p) => {
+            if (p.lat < minLat) minLat = p.lat;
+            if (p.lat > maxLat) maxLat = p.lat;
+            if (p.lon < minLon) minLon = p.lon;
+            if (p.lon > maxLon) maxLon = p.lon;
+          });
+        } else {
+          minLat = maxLat = latC; minLon = maxLon = lonC;
         }
-        const urlMeteo =
-          "https://api.open-meteo.com/v1/forecast?latitude=" + lats.join(",") +
-          "&longitude=" + lons.join(",") +
-          "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&forecast_days=4";
-        const reponses = await fetch(urlMeteo).then((r) => {
-          if (!r.ok) throw new Error("Open-Meteo KO (HTTP " + r.status + ")");
-          return r.json();
-        });
-        if (!Array.isArray(reponses)) return false;
+        const f = (v) => Math.floor((v - MARGE) / PAS) * PAS;
+        const c = (v) => Math.ceil((v + MARGE) / PAS) * PAS;
+        const lats = [], lons = [];
+        for (let la = f(minLat); la <= c(maxLat) + 1e-9; la += PAS) lats.push(Number(la.toFixed(3)));
+        for (let lo = f(minLon); lo <= c(maxLon) + 1e-9; lo += PAS) lons.push(Number(lo.toFixed(3)));
+        const reponses = [];
+        for (const la of lats) {
+          const urlMeteo =
+            "https://api.open-meteo.com/v1/forecast?latitude=" + la +
+            "&longitude=" + lons.join(",") +
+            "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&forecast_days=4";
+          const partie = await fetch(urlMeteo).then((r) => {
+            if (!r.ok) throw new Error("Open-Meteo KO (HTTP " + r.status + ")");
+            return r.json();
+          });
+          if (Array.isArray(partie)) reponses.push(...partie);
+        }
+        if (reponses.length === 0) return false;
         const avecHoraires = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) && Array.isArray(r.hourly.wind_speed_10m));
         if (!avecHoraires) return false;
         const times = avecHoraires.hourly.time;
@@ -469,9 +484,9 @@
         // coordonnées renvoyées à sa propre grille modèle : s'y fier laissait des
         // cellules vides (trous de particules). Chaque réponse est mappée au point
         // demandé le plus proche ; les cellules encore vides sont interpolées ensuite.
-        const nx = N, ny = N;
-        const lo1 = lons[0], lo2 = lons[N - 1];
-        const la1 = lats[N - 1], la2 = lats[0]; // lats/lons croissants : la1 = nord
+        const nx = lons.length, ny = lats.length;
+        const lo1 = lons[0], lo2 = lons[nx - 1];
+        const la1 = lats[ny - 1], la2 = lats[0]; // lats/lons croissants : la1 = nord
         const dx = PAS, dy = PAS;
 
         function indexLePlusProche(arr, v) {
@@ -491,7 +506,7 @@
         }
         reponses.forEach((r) => {
           if (!r || !r.hourly || !Array.isArray(r.hourly.wind_speed_10m)) return;
-          const j = N - 1 - indexLePlusProche(lats, r.latitude); // lats croissant -> j nord en premier
+          const j = lats.length - 1 - indexLePlusProche(lats, r.latitude); // lats croissant -> j nord en premier
           const i = indexLePlusProche(lons, r.longitude);
           const idx = j * nx + i;
           for (let h = 0; h < times.length; h++) {

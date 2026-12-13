@@ -49,7 +49,7 @@
         display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
       }
       #menu-panneau { display: flex; flex-direction: column; gap: 8px; }
-      #btnQuitter { background: rgba(185, 28, 28, .85); border-color: #7f1d1d; }
+      #btnQuitter { background: transparent; border-color: #7f1d1d; color: #ef4444; }
       .hidden { display: none; }
       #bandeau-point {
         max-width: min(64vw, 420px); box-sizing: border-box;
@@ -92,8 +92,7 @@
     <div id="carte-conteneur">
       <div id="carte"></div>
       <div id="menu-carte">
-        <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
-        <div id="menu-panneau" class="hidden">
+        <div id="menu-panneau">
           <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
           <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
         </div>
@@ -1166,7 +1165,6 @@
         };
       });
 
-      $("btnMenu").onclick = () => $("menu-panneau").classList.toggle("hidden");
       $("btnUpdate").onclick = relancerWorkflow;
       $("btnQuitter").onclick = () => { window.location.href = "index.html"; };
       chargerDestination();

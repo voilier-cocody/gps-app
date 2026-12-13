@@ -481,7 +481,12 @@
             const idx = latsUniques.indexOf(r.latitude) * nx + lonsUniques.indexOf(r.longitude);
             for (let h = 0; h < times.length; h++) {
               const spd = r.hourly.wind_speed_10m[h];
-              if (typeof spd !== "number") continue;
+              if (typeof spd !== "number") {
+                // Cellule sans donnée Open-Meteo : on reporte l'heure précédente
+                // (évite un puits à 0 = particules figées invisibles)
+                if (h > 0) { serieU[h][idx] = serieU[h - 1][idx]; serieV[h][idx] = serieV[h - 1][idx]; }
+                continue;
+              }
               const dir = typeof r.hourly.wind_direction_10m[h] === "number" ? r.hourly.wind_direction_10m[h] : 0;
               const d = (dir * Math.PI) / 180; // direction d'où vient le vent, depuis le nord, sens horaire
               serieU[h][idx] = -spd * Math.sin(d); // le vent souffle VERS la direction opposée
@@ -514,8 +519,10 @@
             // Une palette contrastée dès le départ, sinon les vents faibles restent bleu pâle.
             minVelocity: 0,
             maxVelocity: 30,
-            // Données en nœuds (~2x les m/s) : on compense pour garder une animation fluide
-            velocityScale: 0.0025,
+            // Données en nœuds : 0.006 ≈ l'équivalent m/s du 0.005 de la démo originale,
+            // sinon les particules à vent faible (< 10 nd) avancent de < 0,1 px/image
+            // et restent invisibles (seules les zones de vent fort laissent une traînée).
+            velocityScale: 0.006,
             particleAge: 90,
             lineWidth: 1.6,
             colorScale: ["#2166ac", "#67a9cf", "#a6d96a", "#fdae61", "#f46d43", "#d73027", "#a50026"],

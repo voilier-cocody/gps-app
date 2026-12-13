@@ -964,7 +964,10 @@
             coqueMarker.setIcon(iconCoque);
           }
           coqueMarker.setLatLng(m.getLatLng());
-          carte.panTo(m.getLatLng());
+          // Centrage décalé de 100px vers le haut : le bateau reste visible
+          // au-dessus du tableau de navigation en bas d'écran.
+          const zoom = carte.getZoom();
+          carte.panTo(carte.unproject(carte.project(m.getLatLng(), zoom).add([0, 100]), zoom));
           $("btnPrev").disabled = idxNav <= 0;
           $("btnNext").disabled = idxNav >= marqueurs.length - 1;
         }

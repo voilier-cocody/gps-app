@@ -302,12 +302,6 @@
         { maxZoom: 19, attribution: "Esri" }
       );
       L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
-      // Fond sombre CARTO, affiché UNIQUEMENT quand « Vent animé » est coché :
-      // les particules colorées y sont nettement plus visibles que sur le satellite clair.
-      const fondSombre = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-      });
       const coucheRoutage = L.layerGroup().addTo(carte);
       // Panneau de la coque : au-dessus de la trace (overlayPane ~400),
       // en dessous des flèches/barbules (markerPane ~600)
@@ -348,7 +342,6 @@
       let coucheParticules = null;   // couche leaflet-velocity (vent animé), créée à la demande
       let chargementParticules = null; // promesse en cours de chargement de la couche
       let seriesVentHoraires = null; // séries horaires vent sur la grille (calage temporel sur la route)
-      let cadreGrille = null;        // rectangle en pointillés matérialisant la zone des particules
       function appliquerAffichage() {
         const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
         Object.keys(couches).forEach((m) => {
@@ -359,13 +352,6 @@
           if (etatAffichage.particules) carte.addLayer(coucheParticules);
           else carte.removeLayer(coucheParticules);
         }
-        if (cadreGrille) {
-          if (etatAffichage.particules) carte.addLayer(cadreGrille);
-          else carte.removeLayer(cadreGrille);
-        }
-        // Fond sombre sous les particules quand « Vent animé » est actif
-        if (etatAffichage.particules) carte.addLayer(fondSombre);
-        else carte.removeLayer(fondSombre);
       }
 
       (function initialiserAffichage() {
@@ -518,13 +504,6 @@
           }
         }
         seriesVentHoraires = { times, u: serieU, v: serieV, nx, ny, lo1, la1, lo2, la2, dx, dy, centreLat: latC, centreLon: lonC };
-
-        // Cadre de la zone couverte par la grille (hors zone = pas de particules)
-        if (cadreGrille) carte.removeLayer(cadreGrille);
-        cadreGrille = L.rectangle([[la2, lo1], [la1, lo2]], {
-          color: "#ffffff", weight: 1, dashArray: "4 4", opacity: 0.7, interactive: false,
-        });
-        if (etatAffichage.particules) carte.addLayer(cadreGrille);
         return true;
       }
 

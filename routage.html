@@ -546,6 +546,7 @@
           chargementParticules = null;
         }
         mettreAJourHeureParticules(heureDepartDeRoute());
+        ajusterVitesseParticules();
         appliquerAffichage();
       }
 
@@ -644,6 +645,24 @@
         });
       }
       carte.on("zoomend", ajouterBarbules);
+
+      // Le plugin met à l'échelle la vitesse des particules par mapArea^0.4, où mapArea
+      // est la surface de la VUE en radians² : à zoom resserré (vue de ~2°, mapArea ~0,001)
+      // ce facteur vaut ~0,06 et les particules deviennent invisibles (< 0,1 px/s), sauf
+      // là où le vent est très fort. On compense en recalculant velocityScale à chaque
+      // changement de vue pour viser ~0,012 px/frame par nœud de vent.
+      function ajusterVitesseParticules() {
+        if (!coucheParticules) return;
+        const b = carte.getBounds();
+        const mapArea = Math.abs(
+          (deg2rad(b.getSouth()) - deg2rad(b.getNorth())) * (deg2rad(b.getWest()) - deg2rad(b.getEast()))
+        );
+        if (!(mapArea > 0)) return;
+        const vs = 0.012 / Math.pow(mapArea, 0.4);
+        coucheParticules.setOptions({ velocityScale: vs });
+      }
+      function deg2rad(d) { return (d * Math.PI) / 180; }
+      carte.on("zoomend moveend", ajusterVitesseParticules);
 
       function afficherDestination(d) {
         if (!d || typeof d.latitude !== "number" || typeof d.longitude !== "number") return;

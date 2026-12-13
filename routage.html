@@ -387,6 +387,12 @@
         const ventTxt = hl("vent_fort", p.vent != null
           ? `${p.vent} nd` + (p.ventDir != null ? ` de ${roseDesVents(parseFloat(p.ventDir))}` : "")
           : "—");
+        const vaguesTxt = hl("vagues", p.vagues != null
+          ? `${p.vagues} m` + (p.dirVagues != null ? ` de ${roseDesVents(parseFloat(p.dirVagues))}` : "")
+          : "—");
+        const houleTxt = hl("houle", p.houle != null
+          ? `${p.houle} m` + (p.dirHoule != null ? ` de ${roseDesVents(parseFloat(p.dirHoule))}` : "")
+          : "—");
         let vaTxt = "";
         if (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null) {
           const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
@@ -403,6 +409,8 @@
           lig("Vent", ventTxt) +
           (vaTxt ? lig("Vent app.", vaTxt) : "") +
           (p.rafales != null ? lig("Rafales", hl("rafales", p.rafales + " nd")) : "") +
+          (p.vagues != null ? lig("🌊 Vagues", vaguesTxt) : "") +
+          (p.houle != null ? lig("Houle", houleTxt) : "") +
           `</table>`;
         if (dep.length) {
           html += `<div class="danger">⚠ ${dep.map((d) => `${d.label} : ${d.valeur} ${d.unite}`).join(" · ")}</div>`;

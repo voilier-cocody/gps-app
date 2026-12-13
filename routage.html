@@ -90,6 +90,9 @@
     <script>
       const URL_GPX = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage/routage.gpx";
       const URL_DESTINATION = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/destination.json";
+      // Grille vent calculée par le workflow meteo.yml en même temps que le routage :
+      // les particules utilisent ainsi les mêmes prévisions que la route (pas de décalage).
+      const URL_JSON_VENT = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/vent.json";
       const NS_RTX = "https://github.com/voilier-cocody/mes-traces-gpx/routage";
       const SEUILS_METEO = [
         { code: "vent_fort", label: "Vent fort", champ: "vent", seuil: 25, unite: "nd" },
@@ -418,6 +421,31 @@
       // l'ouverture la vue fitBounds dépasse parfois la zone 4° x 4° d'un coin).
       // Toujours une seule requête Open-Meteo (441 points), forecast_days=4 pour alléger.
       async function chargerSeriesVent(latC, lonC) {
+        // 1) Priorité : vent.json généré par le workflow (mêmes prévisions que le routage).
+        //    On l'ignore s'il est centré à plus de 1° de la route demandée (vieux routage).
+        try {
+          const r = await fetchSansCache(URL_JSON_VENT);
+          if (r.ok) {
+            const data = await r.json();
+            const centreFichier = data && data.centre ? data.centre : null;
+            const tropLoin = centreFichier &&
+              (Math.abs(centreFichier.lat - latC) > 1 || Math.abs(centreFichier.lon - lonC) > 1);
+            if (data && Array.isArray(data.times) && Array.isArray(data.u) && typeof data.nx === "number" && !tropLoin) {
+              seriesVentHoraires = {
+                times: data.times, u: data.u, v: data.v,
+                nx: data.nx, ny: data.ny, lo1: data.lo1, la1: data.la1, lo2: data.lo2, la2: data.la2,
+                dx: data.dx, dy: data.dy,
+                centreLat: centreFichier ? centreFichier.lat : latC,
+                centreLon: centreFichier ? centreFichier.lon : lonC,
+              };
+              console.log("Grille vent lue depuis vent.json (workflow, " + data.times.length + " h)");
+              return true;
+            }
+          }
+        } catch (e) {
+          console.warn("vent.json illisible, repli sur Open-Meteo direct :", e.message);
+        }
+        // 2) Repli : calcul direct Open-Meteo centré sur la route courante
         const N = 21, PAS = 0.5, DEMI = (N - 1) / 2;
         const lats = [], lons = [];
         for (let k = -DEMI; k <= DEMI; k++) {

@@ -917,7 +917,7 @@
             coqueMarker.setIcon(iconCoque);
           }
           coqueMarker.setLatLng(m.getLatLng());
-          carte.panTo(m.getLatLng());
+          // Pas de panTo : recentrer la carte à chaque point perturbe l'affichage des particules
           m.openTooltip();
           $("btnPrev").disabled = idxNav <= 0;
           $("btnNext").disabled = idxNav >= marqueurs.length - 1;

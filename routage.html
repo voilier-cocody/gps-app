@@ -342,6 +342,7 @@
       let coucheParticules = null;   // couche leaflet-velocity (vent animé), créée à la demande
       let chargementParticules = null; // promesse en cours de chargement de la couche
       let seriesVentHoraires = null; // séries horaires vent sur la grille (calage temporel sur la route)
+      let cadreGrille = null;        // rectangle en pointillés matérialisant la zone des particules
       function appliquerAffichage() {
         const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
         Object.keys(couches).forEach((m) => {
@@ -351,6 +352,10 @@
         if (coucheParticules) {
           if (etatAffichage.particules) carte.addLayer(coucheParticules);
           else carte.removeLayer(coucheParticules);
+        }
+        if (cadreGrille) {
+          if (etatAffichage.particules) carte.addLayer(cadreGrille);
+          else carte.removeLayer(cadreGrille);
         }
       }
 
@@ -410,9 +415,10 @@
             latC = (minLat + maxLat) / 2;
             lonC = (minLon + maxLon) / 2;
           }
-          // Grille 13 x 13 points, espacés de 0,25° (~25 km) sur la même zone 4° x 4° :
-          // résolution doublée par rapport à la grille 9 x 9, toujours une seule requête.
-          const N = 13, PAS = 0.25, DEMI = (N - 1) / 2;
+          // Grille 17 x 17 points, espacés de 0,25° (~25 km) sur la même zone 4° x 4°
+          // (8 x 0,25° de chaque côté du centre) : résolution doublée par rapport à
+          // 9 x 9 à 0,5°, toujours une seule requête Open-Meteo (289 points).
+          const N = 17, PAS = 0.25, DEMI = (N - 1) / 2;
           const lats = [], lons = [];
           for (let k = -DEMI; k <= DEMI; k++) {
             lats.push(Number((latC + k * PAS).toFixed(3)));
@@ -483,6 +489,11 @@
             }
           });
           seriesVentHoraires = { times, u: serieU, v: serieV, nx, ny, lo1, la1, lo2, la2, dx, dy };
+
+          // Cadre de la zone couverte par la grille de particules (hors zone = rien)
+          cadreGrille = L.rectangle([[la2, lo1], [la1, lo2]], {
+            color: "#ffffff", weight: 1, dashArray: "4 4", opacity: 0.7, interactive: false,
+          });
 
           // Par défaut : heure du premier point de la route (départ)
           const heureDepart = pointsRoutage[0] && pointsRoutage[0].time ? pointsRoutage[0].time : null;

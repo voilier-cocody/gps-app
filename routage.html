@@ -697,7 +697,7 @@
           });
           coucheParticules.onDrawLayer = function () {
             if (!this._windy) { this._initWindy(this); return; }
-            if (this.options.data) this._startWindy();
+            if (this.options.data) this._clearAndRestart();
           };
           (function desactiverStopAuDrag(tentatives) {
             if (coucheParticules._windy) {

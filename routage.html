@@ -695,6 +695,10 @@
             lineWidth: 1.6,
             colorScale: ["#2166ac", "#67a9cf", "#a6d96a", "#fdae61", "#f46d43", "#d73027", "#a50026"],
           });
+          coucheParticules.onDrawLayer = function () {
+            if (!this._windy) { this._initWindy(this); return; }
+            if (this.options.data) this._startWindy();
+          };
           (function desactiverStopAuDrag(tentatives) {
             if (coucheParticules._windy) {
               carte.off("dragstart", coucheParticules._windy.stop);

@@ -86,7 +86,7 @@
         <label><input type="checkbox" name="affichage" value="vent" checked /> 🌬️ Vent</label>
         <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
         <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
-        <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
+        <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
       </span>
     </div>
     <div id="carte-conteneur">
@@ -431,6 +431,7 @@
       let seriesVentHoraires = null; // séries horaires vent sur la grille (calage temporel sur la route)
       let heureParticulesAffichee = null; // refTime de l'heure affichée par les particules
       let heureParticulesCible = null; // heure exacte visée (celle du point de navigation) pour la popup clic
+      let majVent = null; // texte d'horodatage de la source des particules (vent.json ou Open-Meteo direct)
       function appliquerAffichage() {
         const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
         Object.keys(couches).forEach((m) => {
@@ -522,6 +523,7 @@
                 centreLat: centreFichier ? centreFichier.lat : latC,
                 centreLon: centreFichier ? centreFichier.lon : lonC,
               };
+              majVent = "vent.json · maj " + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
               console.log("Grille vent lue depuis vent.json (workflow, " + data.times.length + " h)");
               return true;
             }
@@ -633,6 +635,7 @@
           }
         }
         seriesVentHoraires = { times, u: serieU, v: serieV, nx, ny, lo1, la1, lo2, la2, dx, dy, centreLat: latC, centreLon: lonC };
+        majVent = "Open-Meteo direct · maj " + new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
         return true;
       }
 
@@ -748,6 +751,8 @@
         heureParticulesCible = iso || null;
         const label = document.getElementById("heure-vent-anime");
         if (label) label.textContent = " · " + data[0].header.refTime.replace("T", " ").slice(0, 16) + " UTC";
+        const maj = document.getElementById("maj-vent-anime");
+        if (maj) maj.textContent = majVent ? " · " + majVent : "";
         if (coucheParticules) coucheParticules.setData(data);
       }
 

@@ -82,11 +82,16 @@
     <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
     <div id="actions-status">
       <span id="actions-texte"></span>
-      <span style="margin-left:auto; display:flex; gap:12px;">
-        <label><input type="checkbox" name="affichage" value="vent" checked /> 🌬️ Vent</label>
-        <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
-        <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
-        <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
+      <span style="margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
+        <span style="display:flex; gap:12px;">
+          <label><input type="radio" name="mode-vent" value="vent" checked /> 🌬️ Vent</label>
+          <label><input type="radio" name="mode-vent" value="ventApp" /> 🧭 Vent app.</label>
+          <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
+          <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
+        </span>
+        <span style="display:flex; gap:12px;">
+          <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
+        </span>
       </span>
     </div>
     <div id="carte-conteneur">
@@ -330,6 +335,7 @@
       const paneCoque = carte.createPane("coque");
       paneCoque.style.zIndex = 500;
       const coucheVent = L.layerGroup();
+      const coucheVentApp = L.layerGroup();
       const coucheMer = L.layerGroup();
       const coucheRafales = L.layerGroup();
       let dernierTempsGpx = null;
@@ -425,7 +431,7 @@
 
       // Cases à cocher Vent / Rafales / Mer, combinables simultanément :
       // chaque mode a son groupe de couches, mémorisé en localStorage (JSON).
-      const etatAffichage = { vent: true, mer: false, rafales: false, particules: false };
+      const etatAffichage = { vent: true, ventApp: false, mer: false, rafales: false, particules: false };
       let coucheParticules = null;   // couche leaflet-velocity (vent animé), créée à la demande
       let chargementParticules = null; // promesse en cours de chargement de la couche
       let seriesVentHoraires = null; // séries horaires vent sur la grille (calage temporel sur la route)
@@ -433,7 +439,7 @@
       let heureParticulesCible = null; // heure exacte visée (celle du point de navigation) pour la popup clic
       let majVent = null; // texte d'horodatage de la source des particules (vent.json ou Open-Meteo direct)
       function appliquerAffichage() {
-        const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
+        const couches = { vent: coucheVent, ventApp: coucheVentApp, mer: coucheMer, rafales: coucheRafales };
         Object.keys(couches).forEach((m) => {
           if (etatAffichage[m]) carte.addLayer(couches[m]);
           else carte.removeLayer(couches[m]);
@@ -448,10 +454,19 @@
         try {
           const brut = JSON.parse(localStorage.getItem("routage-affichage") || "null");
           if (brut && typeof brut === "object") {
-            ["vent", "mer", "rafales", "particules"].forEach((m) => { etatAffichage[m] = brut[m] === true; });
+            ["vent", "ventApp", "mer", "rafales", "particules"].forEach((m) => { etatAffichage[m] = brut[m] === true; });
           }
         } catch (e) { /* ancienne valeur texte ("vent") : on garde les défauts */ }
-        if (!etatAffichage.vent && !etatAffichage.mer && !etatAffichage.rafales && !etatAffichage.particules) etatAffichage.vent = true;
+        if (!etatAffichage.vent && !etatAffichage.ventApp && !etatAffichage.mer && !etatAffichage.rafales && !etatAffichage.particules) etatAffichage.vent = true;
+        document.querySelectorAll('input[name="mode-vent"]').forEach((r) => {
+          r.checked = r.value === "ventApp" ? etatAffichage.ventApp === true : etatAffichage.vent === true;
+          r.addEventListener("change", () => {
+            etatAffichage.vent = r.value === "vent";
+            etatAffichage.ventApp = r.value === "ventApp";
+            try { localStorage.setItem("routage-affichage", JSON.stringify(etatAffichage)); } catch (e) {}
+            appliquerAffichage();
+          });
+        });
         document.querySelectorAll('input[name="affichage"]').forEach((cb) => {
           cb.checked = etatAffichage[cb.value] === true;
           cb.addEventListener("change", () => {
@@ -833,6 +848,7 @@
       function ajouterBarbules() {
         const t = tailleBarbules();
         coucheVent.clearLayers();
+        coucheVentApp.clearLayers();
         coucheRafales.clearLayers();
         pointsRoutage.forEach((p) => {
           if (p.vent != null && p.ventDir != null) {
@@ -845,6 +861,18 @@
                 iconAnchor: [t / 2, t / 2],
               }),
             }).addTo(coucheVent);
+          }
+          if (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null) {
+            const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
+            L.marker([p.lat, p.lon], {
+              interactive: false,
+              icon: L.divIcon({
+                className: "barbule-vent",
+                html: barbuleVentSvg(va.aws, va.dirApp, "vent_fort", t),
+                iconSize: [t, t],
+                iconAnchor: [t / 2, t / 2],
+              }),
+            }).addTo(coucheVentApp);
           }
           if (p.rafales != null && p.ventDir != null) {
             L.marker([p.lat, p.lon], {

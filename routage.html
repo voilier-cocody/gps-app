@@ -892,7 +892,11 @@
       carte.on("dragend", redemarrerParticules);
       carte.on("zoomend", redemarrerParticules);
       carte.on("dragstart", () => {
-        if (coucheParticules && etatAffichage.particules && coucheParticules._windy) coucheParticules._startWindy();
+        if (coucheParticules && etatAffichage.particules && coucheParticules._windy) {
+          setTimeout(() => {
+            if (coucheParticules && coucheParticules._windy) coucheParticules._startWindy();
+          }, 0);
+        }
       });
 
       function afficherDestination(d) {

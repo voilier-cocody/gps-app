@@ -429,6 +429,7 @@
       let coucheParticules = null;   // couche leaflet-velocity (vent animé), créée à la demande
       let chargementParticules = null; // promesse en cours de chargement de la couche
       let seriesVentHoraires = null; // séries horaires vent sur la grille (calage temporel sur la route)
+      let heureParticulesAffichee = null; // refTime de l'heure affichée par les particules
       function appliquerAffichage() {
         const couches = { vent: coucheVent, mer: coucheMer, rafales: coucheRafales };
         Object.keys(couches).forEach((m) => {
@@ -742,10 +743,50 @@
       function mettreAJourHeureParticules(iso) {
         const data = donneesVentPourHeure(iso);
         if (!data) return;
+        heureParticulesAffichee = data[0].header.refTime;
         const label = document.getElementById("heure-vent-anime");
         if (label) label.textContent = " · " + data[0].header.refTime.replace("T", " ").slice(0, 16) + " UTC";
         if (coucheParticules) coucheParticules.setData(data);
       }
+
+      // Vent (U/V interpolés bilinéairement sur la grille) au lat/lng,
+      // pour l'heure actuellement affichée par les particules
+      function ventInterpoleAuPoint(lat, lon) {
+        if (!seriesVentHoraires) return null;
+        const data = donneesVentPourHeure(heureParticulesAffichee);
+        if (!data) return null;
+        const s = seriesVentHoraires;
+        const u = data[0].data, v = data[1].data;
+        // grille : i = 0 à l'ouest (lo1), j = 0 au nord (la1), data[j*nx+i]
+        const fi = (lon - s.lo1) / s.dx;
+        const fj = (s.la1 - lat) / s.dy;
+        if (fi < 0 || fj < 0 || fi > s.nx - 1 || fj > s.ny - 1) return null; // hors de la zone des particules
+        const i0 = Math.max(0, Math.min(Math.floor(fi), s.nx - 1));
+        const j0 = Math.max(0, Math.min(Math.floor(fj), s.ny - 1));
+        const i1 = Math.min(i0 + 1, s.nx - 1), j1 = Math.min(j0 + 1, s.ny - 1);
+        const tx = Math.min(Math.max(fi - i0, 0), 1), ty = Math.min(Math.max(fj - j0, 0), 1);
+        const at = (j, i) => j * s.nx + i;
+        const uu = (u[at(j0, i0)] * (1 - tx) + u[at(j0, i1)] * tx) * (1 - ty) + (u[at(j1, i0)] * (1 - tx) + u[at(j1, i1)] * tx) * ty;
+        const vv = (v[at(j0, i0)] * (1 - tx) + v[at(j0, i1)] * tx) * (1 - ty) + (v[at(j1, i0)] * (1 - tx) + v[at(j1, i1)] * tx) * ty;
+        const vitesse = Math.hypot(uu, vv);
+        const dir = (((Math.atan2(-uu, -vv) * 180) / Math.PI) + 360) % 360; // d'où vient le vent
+        return { vitesse, dir };
+      }
+
+      // Clic sur la carte en mode particules : infos météo au point cliqué
+      carte.on("click", (e) => {
+        if (!etatAffichage.particules || !coucheParticules) return;
+        const w = ventInterpoleAuPoint(e.latlng.lat, e.latlng.lng);
+        if (!w) return;
+        const heure = heureParticulesAffichee ? heureParticulesAffichee.replace("T", " ").slice(0, 16) + " UTC" : "—";
+        L.popup({ maxWidth: 220 })
+          .setLatLng(e.latlng)
+          .setContent(
+            `<div class="popup-point"><div><b>Vent</b>${w.vitesse.toFixed(1)} nd de ${roseDesVents(w.dir)} (${Math.round(w.dir)}°)</div>` +
+            `<div><b>Heure</b>${heure}</div></div>`
+          )
+          .openOn(carte);
+      });
 
       // Barbules x2 à partir d'un seuil de zoom : les divIcon ont une taille
       // fixe, on les reconstruit donc au zoomend avec la bonne taille.
@@ -975,6 +1016,7 @@
         $("btnNext").onclick = () => allerAuPoint(idxNav + 1);
 
         if (latlngs.length) carte.fitBounds(latlngs, { padding: [30, 30] });
+        allerAuPoint(0); // premier point actif au lancement (tableau + coque visibles)
       }
 
       const REPO_PAR_DEFAUT = "voilier-cocody/mes-traces-gpx";

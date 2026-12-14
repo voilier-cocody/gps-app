@@ -721,25 +721,32 @@
         return new Date(/Z|[+-]\d{2}:?\d{2}$/.test(t) ? t : t + "Z").getTime();
       }
 
-      // Construit le dataVent (U/V) de la grille pour l'heure la plus proche de iso
+      // Construit le dataVent (U/V) de la grille à l'heure EXACTE visée iso :
+      // interpolation linéaire en temps entre les deux heures horaires encadrant
+      // la cible (pas d'arrondi à l'heure pleine), comme previsionsAuPoint côté
+      // routage — particules, étiquette et popup clic restent ainsi calées sur le tableau.
       function donneesVentPourHeure(iso) {
         if (!seriesVentHoraires) return null;
         const s = seriesVentHoraires;
         const cible = iso ? parseHeureUTC(iso) : Date.now();
-        let h = 0, best = Infinity;
-        for (let i = 0; i < s.times.length; i++) {
-          const d = Math.abs(parseHeureUTC(s.times[i]) - cible);
-          if (d < best) { best = d; h = i; }
-        }
+        const t0 = parseHeureUTC(s.times[0]);
+        const H = s.times.length;
+        let h = Math.floor((cible - t0) / 3600000);
+        let g = (cible - t0) / 3600000 - h;
+        if (h >= H - 1) { h = H - 2; g = 1; } // au-delà de l'horizon : on fige la dernière heure
+        else if (h < 0) { h = 0; g = 0; }
+        if (h < 0 || H < 2) return null;
+        const refTime = iso || new Date(cible).toISOString().slice(0, 16);
+        const lerpTab = (a, b) => a.map((x, k) => x + (b[k] - x) * g);
         const header = {
           parameterCategory: 2,
           lo1: s.lo1, la1: s.la1, lo2: s.lo2, la2: s.la2,
           nx: s.nx, ny: s.ny, dx: s.dx, dy: s.dy,
-          refTime: s.times[h],
+          refTime,
         };
         return [
-          { header: { ...header, parameterNumber: 2 }, data: s.u[h] },
-          { header: { ...header, parameterNumber: 3 }, data: s.v[h] },
+          { header: { ...header, parameterNumber: 2 }, data: lerpTab(s.u[h], s.u[h + 1]) },
+          { header: { ...header, parameterNumber: 3 }, data: lerpTab(s.v[h], s.v[h + 1]) },
         ];
       }
 

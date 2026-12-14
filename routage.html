@@ -25,7 +25,7 @@
       #metadonnees .champ { white-space: nowrap; }
       #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
       #metadonnees .err { color: #f87171; }
-      #actions-status { display: flex; align-items: center; gap: 12px; font-size: 10px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
+      #actions-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 10px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
       #actions-status label { white-space: nowrap; cursor: pointer; }
       #actions-status .ok { color: #4ade80; }
       #actions-status .err { color: #f87171; }
@@ -82,16 +82,14 @@
     <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
     <div id="actions-status">
       <span id="actions-texte"></span>
-      <span style="margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
-        <span style="display:flex; gap:12px;">
-          <label><input type="radio" name="mode-vent" value="vent" checked /> 🌬️ Vent</label>
-          <label><input type="radio" name="mode-vent" value="ventApp" /> 🧭 Vent app.</label>
-          <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
-          <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
-        </span>
-        <span style="display:flex; gap:12px;">
-          <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
-        </span>
+      <span style="display:flex; gap:12px;">
+        <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
+      </span>
+      <span style="margin-left:auto; display:flex; gap:12px;">
+        <label><input type="radio" name="mode-vent" value="vent" checked /> 🌬️ Vent</label>
+        <label><input type="radio" name="mode-vent" value="ventApp" /> 🧭 Vent app.</label>
+        <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
+        <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
       </span>
     </div>
     <div id="carte-conteneur">

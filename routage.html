@@ -886,6 +886,14 @@
         });
       }
       carte.on("zoomend", ajouterBarbules);
+      function redemarrerParticules() {
+        if (coucheParticules && etatAffichage.particules && coucheParticules._windy) coucheParticules._clearAndRestart();
+      }
+      carte.on("dragend", redemarrerParticules);
+      carte.on("zoomend", redemarrerParticules);
+      carte.on("dragstart", () => {
+        if (coucheParticules && etatAffichage.particules && coucheParticules._windy) coucheParticules._startWindy();
+      });
 
       function afficherDestination(d) {
         if (!d || typeof d.latitude !== "number" || typeof d.longitude !== "number") return;

@@ -775,18 +775,25 @@
         const i1 = Math.min(i0 + 1, s.nx - 1), j1 = Math.min(j0 + 1, s.ny - 1);
         const tx = Math.min(Math.max(fi - i0, 0), 1), ty = Math.min(Math.max(fj - j0, 0), 1);
         const lerp = (a, b, t) => a + (b - a) * t;
-        const uvHeure = (h) => {
-          const at = (jj, ii) => s.u[h][jj * s.nx + ii];
-          const vt = (jj, ii) => s.v[h][jj * s.nx + ii];
-          const u = (at(j0, i0) * (1 - tx) + at(j0, i1) * tx) * (1 - ty) + (at(j1, i0) * (1 - tx) + at(j1, i1) * tx) * ty;
-          const v = (vt(j0, i0) * (1 - tx) + vt(j0, i1) * tx) * (1 - ty) + (vt(j1, i0) * (1 - tx) + vt(j1, i1) * tx) * ty;
-          return { u, v };
+        const ecartDir = (b, a) => { let d = (b - a) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; };
+        const lerpAngle = (a, b, t) => (a + ecartDir(b, a) * t + 360) % 360;
+        // Comme previsionsAuPoint (routage.js) : on interpole la VITESSE et la
+        // DIRECTION séparément, pas les composantes U/V — la norme de U/V
+        // interpolés sous-estime la vitesse quand la direction tourne entre
+        // deux nœuds de la grille (écart de plusieurs nœuds près des côtes).
+        const spdDirHeure = (h) => {
+          const cel = (jj, ii) => {
+            const u = s.u[h][jj * s.nx + ii], v = s.v[h][jj * s.nx + ii];
+            return { spd: Math.hypot(u, v), dir: (((Math.atan2(-u, -v) * 180) / Math.PI) + 360) % 360 };
+          };
+          const c00 = cel(j0, i0), c10 = cel(j0, i1), c01 = cel(j1, i0), c11 = cel(j1, i1);
+          const spd = lerp(c00.spd, c10.spd, tx) * (1 - ty) + lerp(c01.spd, c11.spd, tx) * ty;
+          const dA = lerpAngle(c00.dir, c10.dir, tx);
+          const dB = lerpAngle(c01.dir, c11.dir, tx);
+          return { spd, dir: lerpAngle(dA, dB, ty) };
         };
-        const a = uvHeure(hj), b = uvHeure(hj + 1);
-        const uu = lerp(a.u, b.u, g), vv = lerp(a.v, b.v, g);
-        const vitesse = Math.hypot(uu, vv);
-        const dir = (((Math.atan2(-uu, -vv) * 180) / Math.PI) + 360) % 360; // d'où vient le vent
-        return { vitesse, dir };
+        const a = spdDirHeure(hj), b = spdDirHeure(hj + 1);
+        return { vitesse: lerp(a.spd, b.spd, g), dir: lerpAngle(a.dir, b.dir, g) };
       }
 
       // Clic sur la carte en mode particules : infos météo au point cliqué

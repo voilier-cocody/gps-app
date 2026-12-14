@@ -695,6 +695,13 @@
             lineWidth: 1.6,
             colorScale: ["#2166ac", "#67a9cf", "#a6d96a", "#fdae61", "#f46d43", "#d73027", "#a50026"],
           });
+          (function desactiverStopAuDrag(tentatives) {
+            if (coucheParticules._windy) {
+              carte.off("dragstart", coucheParticules._windy.stop);
+            } else if ((tentatives || 0) < 50) {
+              setTimeout(() => desactiverStopAuDrag((tentatives || 0) + 1), 100);
+            }
+          })();
         })();
         try {
           await chargementParticules;
@@ -891,13 +898,6 @@
       }
       carte.on("dragend", redemarrerParticules);
       carte.on("zoomend", redemarrerParticules);
-      carte.on("dragstart", () => {
-        if (coucheParticules && etatAffichage.particules && coucheParticules._windy) {
-          setTimeout(() => {
-            if (coucheParticules && coucheParticules._windy) coucheParticules._startWindy();
-          }, 0);
-        }
-      });
 
       function afficherDestination(d) {
         if (!d || typeof d.latitude !== "number" || typeof d.longitude !== "number") return;

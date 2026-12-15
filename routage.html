@@ -386,8 +386,9 @@
         const p = pointsRoutage[i];
         const dep = depassementsPoint(p);
         const hl = (code, txt) => (dep.some((d) => d.code === code) ? `<span class="danger">${txt}</span>` : txt);
-        const ventTxt = hl("vent_fort", p.vent != null
-          ? `${p.vent} nd` + (p.ventDir != null ? ` de ${roseDesVents(parseFloat(p.ventDir))}` : "")
+        const w = ventAfficheAuPoint(p);
+        const ventTxt = hl("vent_fort", w
+          ? `${w.vitesse.toFixed(1)} nd de ${roseDesVents(w.dir)}`
           : "—");
         const vaguesTxt = hl("vagues", p.vagues != null
           ? `${p.vagues} m` + (p.dirVagues != null ? ` de ${roseDesVents(parseFloat(p.dirVagues))}` : "")
@@ -396,8 +397,8 @@
           ? `${p.houle} m` + (p.dirHoule != null ? ` de ${roseDesVents(parseFloat(p.dirHoule))}` : "")
           : "—");
         let vaTxt = "";
-        if (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null) {
-          const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
+        if (p.cap != null && p.vitesse != null && w) {
+          const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), w.vitesse, w.dir);
           vaTxt = `${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)} (${allureDepuisAwa(va.awa)})`;
         }
         const distRest = Math.max(0, distTotaleRoute - (distCumRoute[i] || 0));
@@ -791,10 +792,10 @@
       // de navigation courant : interpolation bilinéaire spatiale sur les DEUX
       // heures encadrant la cible, puis linéaire en temps (comme routage.js),
       // pour rester cohérent avec le tableau du point.
-      function ventInterpoleAuPoint(lat, lon) {
+      function ventInterpoleAuPoint(lat, lon, iso) {
         if (!seriesVentHoraires) return null;
         const s = seriesVentHoraires;
-        const cible = heureParticulesCible ? parseHeureUTC(heureParticulesCible) : Date.now();
+        const cible = iso ? parseHeureUTC(iso) : (heureParticulesCible ? parseHeureUTC(heureParticulesCible) : Date.now());
         const t0 = parseHeureUTC(s.times[0]);
         const H = s.times.length;
         let hj = Math.floor((cible - t0) / 3600000);
@@ -832,6 +833,16 @@
         return { vitesse: lerp(a.spd, b.spd, g), dir: lerpAngle(a.dir, b.dir, g) };
       }
 
+      // Vent affiché pour un point de la route : même source que les particules
+      // (grille vent.json interpolée à la position et à l'heure du point),
+      // avec repli sur les extensions GPX si la grille est absente ou hors zone.
+      function ventAfficheAuPoint(p) {
+        const g = p.time ? ventInterpoleAuPoint(p.lat, p.lon, p.time) : null;
+        if (g) return { vitesse: g.vitesse, dir: g.dir };
+        if (p.vent != null && p.ventDir != null) return { vitesse: parseFloat(p.vent), dir: parseFloat(p.ventDir) };
+        return null;
+      }
+
       // Clic sur la carte en mode particules : infos météo au point cliqué
       carte.on("click", (e) => {
         if (!etatAffichage.particules || !coucheParticules) return;
@@ -860,19 +871,20 @@
         coucheVentApp.clearLayers();
         coucheRafales.clearLayers();
         pointsRoutage.forEach((p) => {
-          if (p.vent != null && p.ventDir != null) {
+          const w = ventAfficheAuPoint(p);
+          if (w) {
             L.marker([p.lat, p.lon], {
               interactive: false,
               icon: L.divIcon({
                 className: "barbule-vent",
-                html: barbuleVentSvg(parseFloat(p.vent), parseFloat(p.ventDir), "vent_fort", t),
+                html: barbuleVentSvg(w.vitesse, w.dir, "vent_fort", t),
                 iconSize: [t, t],
                 iconAnchor: [t / 2, t / 2],
               }),
             }).addTo(coucheVent);
           }
-          if (p.cap != null && p.vitesse != null && p.vent != null && p.ventDir != null) {
-            const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir));
+          if (p.cap != null && p.vitesse != null && w) {
+            const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), w.vitesse, w.dir);
             L.marker([p.lat, p.lon], {
               interactive: false,
               icon: L.divIcon({
@@ -883,12 +895,12 @@
               }),
             }).addTo(coucheVentApp);
           }
-          if (p.rafales != null && p.ventDir != null) {
+          if (p.rafales != null && w) {
             L.marker([p.lat, p.lon], {
               interactive: false,
               icon: L.divIcon({
                 className: "barbule-vent",
-                html: barbuleVentSvg(parseFloat(p.rafales), parseFloat(p.ventDir), "rafales", t),
+                html: barbuleVentSvg(parseFloat(p.rafales), w.dir, "rafales", t),
                 iconSize: [t, t],
                 iconAnchor: [t / 2, t / 2],
               }),
@@ -1053,6 +1065,15 @@
         pointsRoutage = points;
         ajouterBarbules();
         rechargerVentSiRouteBougee();
+        // Une seule source météo affichée : la grille vent.json, chargée dès le
+        // départ (les particules la réutilisent). Tableau et barbules sont
+        // re-rendus dessus dès réception pour rester identiques aux particules.
+        const c0 = centreDeLaRoute();
+        if (c0) {
+          chargerSeriesVent(c0.lat, c0.lon)
+            .then((ok) => { if (ok) { ajouterBarbules(); majBandeauPoint(idxNav); } })
+            .catch((e) => console.warn("Chargement grille vent :", e.message));
+        }
 
         $("btnNext").disabled = marqueurs.length === 0;
 

@@ -452,7 +452,7 @@
         try {
           const brut = JSON.parse(localStorage.getItem("routage-affichage") || "null");
           if (brut && typeof brut === "object") {
-            ["vent", "ventApp", "mer", "rafales", "particules"].forEach((m) => { etatAffichage[m] = brut[m] === true; });
+            ["vent", "ventApp", "mer", "rafales"].forEach((m) => { etatAffichage[m] = brut[m] === true; });
           }
         } catch (e) { /* ancienne valeur texte ("vent") : on garde les défauts */ }
         if (!etatAffichage.vent && !etatAffichage.ventApp && !etatAffichage.mer && !etatAffichage.rafales && !etatAffichage.particules) etatAffichage.vent = true;
@@ -461,7 +461,7 @@
           r.addEventListener("change", () => {
             etatAffichage.vent = r.value === "vent";
             etatAffichage.ventApp = r.value === "ventApp";
-            try { localStorage.setItem("routage-affichage", JSON.stringify(etatAffichage)); } catch (e) {}
+            try { localStorage.setItem("routage-affichage", JSON.stringify({ ...etatAffichage, particules: false })); } catch (e) {}
             appliquerAffichage();
           });
         });
@@ -469,13 +469,12 @@
           cb.checked = etatAffichage[cb.value] === true;
           cb.addEventListener("change", () => {
             etatAffichage[cb.value] = cb.checked;
-            try { localStorage.setItem("routage-affichage", JSON.stringify(etatAffichage)); } catch (e) {}
+            try { localStorage.setItem("routage-affichage", JSON.stringify({ ...etatAffichage, particules: false })); } catch (e) {}
             if (cb.value === "particules" && cb.checked) assurerCoucheParticules();
             appliquerAffichage();
           });
         });
         appliquerAffichage();
-        if (etatAffichage.particules) assurerCoucheParticules();
       })();
 
       // --- VENT ANIMÉ « STYLE WINDY » (particules via leaflet-velocity) ---

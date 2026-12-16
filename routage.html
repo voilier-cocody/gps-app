@@ -62,6 +62,7 @@
       #bandeau-point td { padding: 1px 6px; text-align: left; }
       #bandeau-point td:first-child { opacity: .6; }
       #bandeau-point .danger { color: #f87171; font-weight: 700; }
+      #bandeau-point .alerte { color: #f1c40f; font-weight: 700; }
       #metadonnees .ok { color: #4ade80; }
       #metadonnees .warn { color: #f59e0b; }
 
@@ -388,9 +389,10 @@
         const dep = depassementsPoint(p);
         const hl = (code, txt) => (dep.some((d) => d.code === code) ? `<span class="danger">${txt}</span>` : txt);
         const w = ventAfficheAuPoint(p);
-        const ventTxt = hl("vent_fort", w
-          ? `${w.vitesse.toFixed(1)} nd de ${roseDesVents(w.dir)}`
-          : "—");
+        const ventBrute = w ? `${w.vitesse.toFixed(1)} nd de ${roseDesVents(w.dir)}` : "—";
+        const ventTxt = dep.some((d) => d.code === "vent_fort")
+          ? `<span class="danger">${ventBrute}</span>`
+          : (w && w.vitesse > 20 ? `<span class="alerte">${ventBrute}</span>` : ventBrute);
         const vaguesTxt = hl("vagues", p.vagues != null
           ? `${p.vagues} m` + (p.dirVagues != null ? ` de ${roseDesVents(parseFloat(p.dirVagues))}` : "")
           : "—");

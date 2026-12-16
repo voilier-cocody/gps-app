@@ -62,6 +62,7 @@
       #bandeau-point td { padding: 1px 6px; text-align: left; }
       #bandeau-point td:first-child { opacity: .6; }
       #bandeau-point .danger { color: #f87171; font-weight: 700; }
+      #bandeau-point .alerte { color: #f1c40f; font-weight: 700; }
       #metadonnees .ok { color: #4ade80; }
       #metadonnees .warn { color: #f59e0b; }
 
@@ -176,7 +177,7 @@
         const code = codeSeuil || "vent_fort";
         const s = SEUILS_METEO.find((x) => x.code === code);
         const seuil = s ? s.seuil : null;
-        const couleur = (seuil != null && nd >= seuil) ? COULEUR_DANGER : (code === "vent_fort" && nd > 20 ? COULEUR_VENT_20KT : "#fff");
+        const couleur = (seuil != null && nd >= seuil) ? COULEUR_DANGER : (nd > 20 ? COULEUR_VENT_20KT : "#fff");
         const total = Math.max(0, Math.round(nd / 5) * 5);
         const pennants = Math.floor(total / 50);
         let reste = total % 50;
@@ -387,8 +388,11 @@
         const p = pointsRoutage[i];
         const dep = depassementsPoint(p);
         const hl = (code, txt) => (dep.some((d) => d.code === code) ? `<span class="danger">${txt}</span>` : txt);
+        const txtSeuil = (code, valeur, txt) => dep.some((d) => d.code === code)
+          ? `<span class="danger">${txt}</span>`
+          : (valeur > 20 ? `<span class="alerte">${txt}</span>` : txt);
         const w = ventAfficheAuPoint(p);
-        const ventTxt = hl("vent_fort", w
+        const ventTxt = txtSeuil("vent_fort", w ? w.vitesse : -1, w
           ? `${w.vitesse.toFixed(1)} nd de ${roseDesVents(w.dir)}`
           : "—");
         const vaguesTxt = hl("vagues", p.vagues != null
@@ -400,7 +404,7 @@
         let vaTxt = "";
         if (p.cap != null && p.vitesse != null && w) {
           const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), w.vitesse, w.dir);
-          vaTxt = `${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)} (${allureDepuisAwa(va.awa)})`;
+          vaTxt = txtSeuil("vent_fort", va.aws, `${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)} (${allureDepuisAwa(va.awa)})`);
         }
         const distRest = Math.max(0, distTotaleRoute - (distCumRoute[i] || 0));
         const lig = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
@@ -412,7 +416,7 @@
           lig("Mode", estMoteur(p) ? "🚤 Moteur" : "⛵ Voile") +
           lig("Vent", ventTxt) +
           (vaTxt ? lig("Vent app.", vaTxt) : "") +
-          (p.rafales != null ? lig("Rafales", hl("rafales", p.rafales + " nd")) : "") +
+          (p.rafales != null ? lig("Rafales", txtSeuil("rafales", parseFloat(p.rafales), p.rafales + " nd")) : "") +
           (p.vagues != null ? lig("🌊 Vagues", vaguesTxt) : "") +
           (p.houle != null ? lig("Houle", houleTxt) : "") +
           `</table>`;

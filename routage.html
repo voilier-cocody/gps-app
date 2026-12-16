@@ -124,6 +124,7 @@
       ];
       const COULEUR_NORMALE = "#2563eb";
       const COULEUR_DANGER = "#e74c3c";
+      const COULEUR_VENT_20KT = "#f1c40f";
       const COULEUR_MOTEUR = "#16a34a";
       const VITESSE_MOTEUR_ND = 5;
 
@@ -175,7 +176,7 @@
         const code = codeSeuil || "vent_fort";
         const s = SEUILS_METEO.find((x) => x.code === code);
         const seuil = s ? s.seuil : null;
-        const couleur = (seuil != null && nd >= seuil) ? "#e74c3c" : "#fff";
+        const couleur = (seuil != null && nd >= seuil) ? COULEUR_DANGER : (code === "vent_fort" && nd > 20 ? COULEUR_VENT_20KT : "#fff");
         const total = Math.max(0, Math.round(nd / 5) * 5);
         const pennants = Math.floor(total / 50);
         let reste = total % 50;

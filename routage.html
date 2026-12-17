@@ -349,6 +349,7 @@
       const coucheMer = L.layerGroup();
       const coucheRafales = L.layerGroup();
       let dernierTempsGpx = null;
+      let dernierModeleMeteo = null;
       let pollEnCours = null;
       let marqueurs = [];
       let coqueMarker = null; // icône de coque affichée sur le point courant (navigation ‹ ›)
@@ -384,7 +385,8 @@
         if (!el || !dernierTempsGpx) return;
         const age = Date.now() - new Date(dernierTempsGpx).getTime();
         const cls = age <= 2 * 3600e3 ? "ok" : age <= 12 * 3600e3 ? "warn" : "err";
-        el.innerHTML = `<span class="champ ${cls}"><b>Calcul</b>${fmtHeure(dernierTempsGpx)} (${formaterAnciennete(age)})</span>`;
+        const modele = dernierModeleMeteo ? ` · modèle ${dernierModeleMeteo}` : "";
+        el.innerHTML = `<span class="champ ${cls}"><b>Calcul</b>${fmtHeure(dernierTempsGpx)}${modele} (${formaterAnciennete(age)})</span>`;
       }
       setInterval(majFraicheur, 30000);
 
@@ -553,6 +555,10 @@
                 centreLon: centreFichier ? centreFichier.lon : lonC,
               };
               majVent = "vent.json · maj " + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
+              if (typeof data.modeleMeteo === "string" && data.modeleMeteo) {
+                dernierModeleMeteo = data.modeleMeteo;
+                majFraicheur();
+              }
               console.log("Grille vent lue depuis vent.json (workflow, " + data.times.length + " h)");
               return true;
             }

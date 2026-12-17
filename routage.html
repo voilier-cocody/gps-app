@@ -466,12 +466,9 @@
           vaTxt = txtSeuil("vent_fort", va.aws, `${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)} (${allureDepuisAwa(va.awa)})`);
         }
         const distParcourue = distCumRoute[i] || 0;
-        const dernierTemps = pointsRoutage.length && pointsRoutage[pointsRoutage.length - 1].time
-          ? pointsRoutage[pointsRoutage.length - 1].time : null;
-        const etaTxt = dernierTemps ? " · ETA " + fmtHeure(dernierTemps) : "";
         const lig = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
         let html = `<table class="bandeau-tab">` +
-          `<tr><th colspan="2">${distParcourue.toFixed(1)} / ${distTotaleRoute.toFixed(1)} mn${etaTxt}</th></tr>` +
+          `<tr><th colspan="2">${distParcourue.toFixed(1)} / ${distTotaleRoute.toFixed(1)} mn</th></tr>` +
           lig("Heure", p.time ? fmtHeure(p.time) : "—") +
           lig("Cap", p.cap != null ? p.cap + "°" : "—") +
           lig("Vitesse", p.vitesse != null ? p.vitesse + " nd" : "—") +

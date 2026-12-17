@@ -18,19 +18,41 @@
       html, body { margin: 0; height: 100%; }
       body { display: flex; flex-direction: column; }
       #metadonnees {
-        display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: nowrap;
+        display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
         padding: 8px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
-        font-size: 10px;
+        font-size: 12px;
       }
-      #metadonnees .champ { white-space: nowrap; }
-      #metadonnees .champ b { opacity: .6; font-weight: 500; margin-right: 5px; }
+      #metadonnees .champ {
+        white-space: nowrap; background: #1c2740; border: 1px solid #26324a;
+        border-radius: 8px; padding: 3px 10px;
+      }
+      #metadonnees .champ b { opacity: .6; font-weight: 600; margin-right: 6px; }
       #metadonnees .err { color: #f87171; }
-      #actions-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 10px; min-height: 18px; padding: 2px 14px; background: #131c2e; border-bottom: 1px solid #26324a; }
-      #actions-status label { white-space: nowrap; cursor: pointer; }
-      #actions-status .ok { color: #4ade80; }
-      #actions-status .err { color: #f87171; }
+      #metadonnees .ok { color: #4ade80; }
+      #metadonnees .warn { color: #f59e0b; }
       #carte-conteneur { position: relative; flex: 1; }
       #carte { width: 100%; height: 100%; }
+      #btnMenu {
+        position: absolute; top: 12px; right: 12px; z-index: 1001;
+      }
+      #panneau-menu {
+        position: absolute; top: 80px; right: 12px; z-index: 1001;
+        display: flex; flex-direction: column; gap: 12px;
+        background: rgba(19, 28, 46, .96); border: 1px solid #26324a; border-radius: 16px;
+        padding: 14px; width: min(78vw, 260px); box-shadow: 0 8px 24px rgba(0,0,0,.5);
+      }
+      #panneau-menu select {
+        width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #4b5563;
+        background: #1c2740; color: #e5eaf3; font-size: 14px; font-weight: 600;
+      }
+      #panneau-menu .cases { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+      #panneau-menu .cases label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+      #panneau-menu .cases input { width: 18px; height: 18px; accent-color: #2563eb; }
+      #panneau-menu .ligne-boutons { display: flex; gap: 10px; }
+      #panneau-menu .ligne-boutons .bouton-carte { flex: 1; }
+      #actions-texte { font-size: 11px; line-height: 1.4; }
+      #actions-texte .ok { color: #4ade80; }
+      #actions-texte .err { color: #f87171; }
       #nav-points {
         position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 1000;
         display: flex; align-items: center; gap: 12px;
@@ -44,27 +66,20 @@
       }
       #nav-points button:disabled { opacity: .35; cursor: default; }
       .bouton-carte { z-index: 1000; }
-      #menu-carte {
-        position: absolute; top: 12px; right: 12px; z-index: 1000;
-        display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-      }
-      #menu-panneau { display: flex; flex-direction: column; gap: 8px; }
       #btnQuitter { color: #ef4444; }
       .hidden { display: none; }
       #bandeau-point {
-        max-width: min(64vw, 420px); box-sizing: border-box;
+        max-width: min(86vw, 460px); box-sizing: border-box;
         background: rgba(19, 28, 46, .92); border: 1px solid #26324a; border-radius: 12px;
-        padding: 6px 10px; font-size: 11px; line-height: 1.45; text-align: center;
+        padding: 8px 12px; font-size: 12px; line-height: 1.45; text-align: center;
         pointer-events: none;
       }
       #bandeau-point table { border-collapse: collapse; margin: 0 auto; }
-      #bandeau-point th { font-size: 12px; font-weight: 700; padding: 0 6px 4px; white-space: nowrap; }
+      #bandeau-point th { font-size: 13px; font-weight: 700; padding: 0 6px 4px; white-space: nowrap; }
       #bandeau-point td { padding: 1px 6px; text-align: left; }
       #bandeau-point td:first-child { opacity: .6; }
       #bandeau-point .danger { color: #f87171; font-weight: 700; }
       #bandeau-point .alerte { color: #f1c40f; font-weight: 700; }
-      #metadonnees .ok { color: #4ade80; }
-      #metadonnees .warn { color: #f59e0b; }
 
 
       .menu-carte button {
@@ -81,27 +96,24 @@
   </head>
   <body>
     <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
-    <div id="actions-status">
-      <span id="actions-texte"></span>
-      <span style="display:flex; gap:12px;">
-        <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
-      </span>
-      <span style="margin-left:auto; display:flex; gap:12px;">
-        <label><input type="checkbox" name="affichage" value="vent" /> 🌬️ Vent</label>
-        <label><input type="checkbox" name="affichage" value="ventApp" /> 🧭 Vent app.</label>
-        <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
-        <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
-      </span>
-    </div>
     <div id="carte-conteneur">
       <div id="carte"></div>
-      <div id="menu-carte">
-        <div id="menu-panneau">
-          <select id="selRoutage" class="bouton-carte" title="Routage à afficher (un par modèle météo)">
-            <option value="gfs_seamless">🧭 GFS</option>
-            <option value="icon_seamless">🧭 ICON</option>
-            <option value="ecmwf_ifs025">🧭 ECMWF</option>
-          </select>
+      <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
+      <div id="panneau-menu" class="hidden">
+        <select id="selRoutage" title="Routage à afficher (un par modèle météo)">
+          <option value="gfs_seamless">🧭 GFS</option>
+          <option value="icon_seamless">🧭 ICON</option>
+          <option value="ecmwf_ifs025">🧭 ECMWF</option>
+        </select>
+        <div class="cases">
+          <label><input type="checkbox" name="affichage" value="vent" /> 🌬️ Vent</label>
+          <label><input type="checkbox" name="affichage" value="ventApp" /> 🧭 Vent app.</label>
+          <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
+          <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
+          <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:10px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:10px;"></span></label>
+        </div>
+        <div id="actions-texte"></div>
+        <div class="ligne-boutons">
           <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
           <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
         </div>
@@ -1367,6 +1379,11 @@
 
       $("btnUpdate").onclick = relancerWorkflow;
       $("btnQuitter").onclick = () => { window.location.href = "index.html"; };
+      $("btnMenu").onclick = () => {
+        const p = $("panneau-menu");
+        p.classList.toggle("hidden");
+        $("btnMenu").textContent = p.classList.contains("hidden") ? "☰" : "✖";
+      };
       $("selRoutage").onchange = (e) => {
         modeleCourant = e.target.value;
         $("selRoutage").blur();

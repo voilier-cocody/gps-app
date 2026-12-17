@@ -130,6 +130,7 @@
         <button id="btnPrev" title="Point précédent">‹</button>
         <div id="bandeau-point" class="hidden">
           <div class="meta-ligne"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
+          <div id="bandeau-tab"></div>
         </div>
         <button id="btnNext" title="Point suivant">›</button>
       </div>
@@ -432,10 +433,10 @@
 
       function majBandeauPoint(i) {
         const el = $("bandeau-point");
-        if (!el) return;
+        const tab = $("bandeau-tab");
+        if (!el || !tab) return;
         if (i < 0 || i >= pointsRoutage.length) {
-          const t = el.querySelector("table");
-          if (t) t.remove();
+          tab.innerHTML = "";
           el.classList.remove("hidden");
           return;
         }
@@ -484,7 +485,7 @@
         if (dep.length) {
           html += `<div class="danger">⚠ ${dep.map((d) => `${d.label} : ${d.valeur} ${d.unite}`).join(" · ")}</div>`;
         }
-        el.innerHTML = html;
+        tab.innerHTML = html;
         el.classList.remove("hidden");
       }
 

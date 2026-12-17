@@ -555,10 +555,22 @@
           if (r.ok) {
             const data = await r.json();
             const b = data && data.bbox ? data.bbox : null;
+            // Le fichier est accepté si sa bbox couvre la route affichée (marge 0,5°) :
+            // un vieux fichier d'une autre route est ainsi rejeté, même si les centres
+            // restent proches (la comparaison de centres échouait quand la route contourne).
+            const marge = 0.5;
+            let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+            for (const p of pointsRoutage) {
+              if (p.lat < minLat) minLat = p.lat;
+              if (p.lat > maxLat) maxLat = p.lat;
+              if (p.lon < minLon) minLon = p.lon;
+              if (p.lon > maxLon) maxLon = p.lon;
+            }
+            const couvreRoute = b && pointsRoutage.length > 0 &&
+              b.latMin - marge <= minLat && b.latMax + marge >= maxLat &&
+              b.lonMin - marge <= minLon && b.lonMax + marge >= maxLon;
             const centreFichier = b ? { lat: (b.latMin + b.latMax) / 2, lon: (b.lonMin + b.lonMax) / 2 } : null;
-            const tropLoin = centreFichier &&
-              (Math.abs(centreFichier.lat - latC) > 1 || Math.abs(centreFichier.lon - lonC) > 1);
-            if (data && Array.isArray(data.times) && Array.isArray(data.u) && typeof data.nx === "number" && !tropLoin) {
+            if (data && Array.isArray(data.times) && Array.isArray(data.u) && typeof data.nx === "number" && couvreRoute) {
               seriesVentHoraires = {
                 times: data.times, u: data.u, v: data.v,
                 nx: data.nx, ny: data.ny, lo1: data.lo1, la1: data.la1, lo2: data.lo2, la2: data.la2,

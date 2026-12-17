@@ -1045,7 +1045,12 @@
           $("meta-champs").innerHTML = `<span class="champ err">Impossible de lire routage-${modeleCourant}.gpx : ${e.message}</span>`;
           return;
         }
-        afficher(gpxText);
+        try {
+          afficher(gpxText);
+        } catch (e) {
+          console.error("afficher() a planté :", e);
+          $("meta-champs").innerHTML = `<span class="champ err">Erreur d'affichage (${modeleCourant}) : ${e.message}</span>`;
+        }
       }
 
       function afficher(gpxText) {

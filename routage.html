@@ -1329,9 +1329,7 @@
       $("btnUpdate").onclick = relancerWorkflow;
       $("btnQuitter").onclick = () => { window.location.href = "index.html"; };
       $("btnMenu").onclick = () => {
-        const p = $("panneau-menu");
-        p.classList.toggle("hidden");
-        $("btnMenu").textContent = p.classList.contains("hidden") ? "☰" : "✖";
+        $("panneau-menu").classList.toggle("hidden");
       };
       document.querySelectorAll('#selRoutage input[name="modele"]').forEach((r) => {
         r.checked = r.value === modeleCourant;

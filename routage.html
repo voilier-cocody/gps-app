@@ -137,7 +137,7 @@
       const COULEUR_NORMALE = "#16a34a";
       const COULEUR_DANGER = "#e74c3c";
       const COULEUR_VENT_20KT = "#f1c40f";
-      const COULEUR_WARNING = "#f97316";
+      const COULEUR_WARNING = "#f1c40f";
       const COULEUR_MOTEUR = "#2563eb";
       const VITESSE_MOTEUR_ND = 5;
 
@@ -417,20 +417,24 @@
         }
         const p = pointsRoutage[i];
         const dep = depassementsPoint(p);
-        const hl = (code, txt) => (dep.some((d) => d.code === code) ? `<span class="danger">${txt}</span>` : txt);
         const txtSeuil = (code, valeur, txt) => dep.some((d) => d.code === code)
           ? `<span class="danger">${txt}</span>`
           : (valeur > 20 ? `<span class="alerte">${txt}</span>` : txt);
+        // Vagues/houle : rouge au seuil danger, jaune au seuil warning (>= 1 m)
+        const txtMer = (code, champ, dirChamp) => {
+          const v = p[champ] != null ? parseFloat(p[champ]) : null;
+          if (v == null) return "—";
+          const txt = `${p[champ]} m` + (p[dirChamp] != null ? ` de ${roseDesVents(parseFloat(p[dirChamp]))}` : "");
+          if (dep.some((d) => d.code === code)) return `<span class="danger">${txt}</span>`;
+          if (v >= 1) return `<span class="alerte">${txt}</span>`;
+          return txt;
+        };
         const w = ventAfficheAuPoint(p);
         const ventTxt = txtSeuil("vent_fort", w ? w.vitesse : -1, w
           ? `${w.vitesse.toFixed(1)} nd de ${roseDesVents(w.dir)}`
           : "—");
-        const vaguesTxt = hl("vagues", p.vagues != null
-          ? `${p.vagues} m` + (p.dirVagues != null ? ` de ${roseDesVents(parseFloat(p.dirVagues))}` : "")
-          : "—");
-        const houleTxt = hl("houle", p.houle != null
-          ? `${p.houle} m` + (p.dirHoule != null ? ` de ${roseDesVents(parseFloat(p.dirHoule))}` : "")
-          : "—");
+        const vaguesTxt = txtMer("vagues", "vagues", "dirVagues");
+        const houleTxt = txtMer("houle", "houle", "dirHoule");
         let vaTxt = "";
         if (p.cap != null && p.vitesse != null && w) {
           const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), w.vitesse, w.dir);

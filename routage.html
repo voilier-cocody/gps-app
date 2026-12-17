@@ -17,24 +17,6 @@
       }
       html, body { margin: 0; height: 100%; }
       body { display: flex; flex-direction: column; }
-      #bandeau-point .meta-ligne {
-        display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-bottom: 6px;
-        font-size: 11px;
-      }
-      #bandeau-point .champ {
-        white-space: nowrap; background: #1c2740; border: 1px solid #26324a;
-        border-radius: 8px; padding: 2px 8px;
-      }
-      #bandeau-point .champ b { opacity: .6; font-weight: 600; margin-right: 5px; }
-      #bandeau-point .err { color: #f87171; }
-      #bandeau-point .ok { color: #4ade80; }
-      #bandeau-point .warn { color: #f59e0b; }
-      .liste-modeles { display: flex; flex-direction: column; gap: 6px; }
-      .liste-modeles button {
-        padding: 10px; border-radius: 10px; border: 1px solid #4b5563; cursor: pointer;
-        background: #1c2740; color: #e5eaf3; font-size: 14px; font-weight: 600; text-align: left;
-      }
-      .liste-modeles button.actif { background: #2563eb; border-color: #2563eb; color: #fff; }
       #carte-conteneur { position: relative; flex: 1; }
       #carte { width: 100%; height: 100%; }
       #btnMenu {
@@ -128,10 +110,7 @@
       </div>
       <div id="nav-points">
         <button id="btnPrev" title="Point précédent">‹</button>
-        <div id="bandeau-point" class="hidden">
-          <div class="meta-ligne"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
-          <div id="bandeau-tab"></div>
-        </div>
+        <div id="bandeau-point" class="hidden"><div id="bandeau-tab"></div></div>
         <button id="btnNext" title="Point suivant">›</button>
       </div>
     </div>
@@ -335,16 +314,6 @@
         return false;
       }
 
-      function formaterDuree(ms) {
-        const totalMin = Math.round(ms / 60000);
-        const j = Math.floor(totalMin / 1440);
-        const h = Math.floor((totalMin % 1440) / 60);
-        const m = totalMin % 60;
-        if (j > 0) return `${j} j ${h} h ${m} min`;
-        if (h > 0) return `${h} h ${m} min`;
-        return `${m} min`;
-      }
-
       function fmtHeure(iso) {
         const d = new Date(iso);
         const p = (n) => String(n).padStart(2, "0");
@@ -390,7 +359,6 @@
       const coucheMer = L.layerGroup();
       const coucheRafales = L.layerGroup();
       let dernierTempsGpx = null;
-      let dernierModeleMeteo = null;
       let pollEnCours = null;
       let marqueurs = [];
       let coqueMarker = null; // icône de coque affichée sur le point courant (navigation ‹ ›)
@@ -411,25 +379,6 @@
       let idxNav = -1;
       let distTotaleRoute = 0;
       let distCumRoute = [0];
-
-      function formaterAnciennete(ms) {
-        const min = Math.round(ms / 60000);
-        if (min < 1) return "à l'instant";
-        if (min < 60) return `il y a ${min} min`;
-        const h = Math.floor(min / 60);
-        if (h < 24) return `il y a ${h} h ${min % 60} min`;
-        return `il y a ${Math.floor(h / 24)} j ${h % 24} h`;
-      }
-
-      function majFraicheur() {
-        const el = $("meta-fraicheur");
-        if (!el || !dernierTempsGpx) return;
-        const age = Date.now() - new Date(dernierTempsGpx).getTime();
-        const cls = age <= 2 * 3600e3 ? "ok" : age <= 12 * 3600e3 ? "warn" : "err";
-        const modele = dernierModeleMeteo ? ` · modèle ${dernierModeleMeteo}` : "";
-        el.innerHTML = `<span class="champ ${cls}"><b>Calcul</b>${fmtHeure(dernierTempsGpx)}${modele} (${formaterAnciennete(age)})</span>`;
-      }
-      setInterval(majFraicheur, 30000);
 
       function majBandeauPoint(i) {
         const el = $("bandeau-point");
@@ -604,10 +553,6 @@
                 centreLon: centreFichier ? centreFichier.lon : lonC,
               };
               majVent = `vent-${modele || modeleCourant}.json · maj ` + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
-              if (typeof data.modeleMeteo === "string" && data.modeleMeteo) {
-                dernierModeleMeteo = data.modeleMeteo;
-                majFraicheur();
-              }
               console.log("Grille vent lue depuis vent.json (workflow, " + data.times.length + " h)");
               return true;
             }
@@ -1014,7 +959,6 @@
 
       async function charger() {
         let gpxText;
-        dernierModeleMeteo = modeleCourant;
         logAction("charger() : destination…", true);
         const c0 = cfg();
         if (c0.token) {
@@ -1045,9 +989,7 @@
           gpxText = await r.text();
           logAction(`charger() : GPX reçu (${gpxText.length} o)`, true);
         } catch (e) {
-          const msg = `Impossible de lire routage-${modeleCourant}.gpx : ${e.message}`;
-          $("meta-champs").innerHTML = `<span class="champ err">${msg}</span>`;
-          logAction(msg, false);
+          logAction(`Impossible de lire routage-${modeleCourant}.gpx : ${e.message}`, false);
           return;
         }
         try {
@@ -1055,9 +997,7 @@
           logAction(`✓ routage ${modeleCourant} chargé (${pointsRoutage.length} points)`, true);
         } catch (e) {
           console.error("afficher() a planté :", e);
-          const msg = `Erreur d'affichage (${modeleCourant}) : ${e.message}`;
-          $("meta-champs").innerHTML = `<span class="champ err">${msg}</span>`;
-          logAction(msg, false);
+          logAction(`Erreur d'affichage (${modeleCourant}) : ${e.message}`, false);
         }
       }
 
@@ -1072,7 +1012,7 @@
         majBandeauPoint(-1);
         const xml = new DOMParser().parseFromString(gpxText, "text/xml");
         if (xml.getElementsByTagName("parsererror").length) {
-          $("meta-champs").innerHTML = `<span class="champ err">GPX illisible (erreur de parsing XML)</span>`;
+          logAction("GPX illisible (erreur de parsing XML)", false);
           return;
         }
         const racine = xml.documentElement;
@@ -1081,7 +1021,6 @@
         const heureCalcul = meta && meta.getElementsByTagName("time")[0] ? meta.getElementsByTagName("time")[0].textContent.trim() : null;
         if (heureCalcul) {
           dernierTempsGpx = heureCalcul;
-          majFraicheur();
         }
 
         const trkpts = Array.from(racine.getElementsByTagName("trkpt"));
@@ -1110,21 +1049,9 @@
           distTotale += distanceMn(points[i - 1], points[i]);
           distCum.push(distTotale);
         }
-        const dureeMs =
-          points.length > 1 && points[0].time && points[points.length - 1].time
-            ? new Date(points[points.length - 1].time) - new Date(points[0].time)
-            : 0;
         distTotaleRoute = distTotale;
         distCumRoute = distCum;
 
-        const dernierTemps = points.length && points[points.length - 1].time ? points[points.length - 1].time : null;
-        $("meta-champs").innerHTML = [
-          ["Distance", distTotale.toFixed(1) + " mn"],
-          ["Durée", dureeMs > 0 ? formaterDuree(dureeMs) : "—"],
-          ["ETA", dernierTemps ? fmtHeure(dernierTemps) : "—"],
-        ]
-          .map(([k, v]) => `<span class="champ"><b>${k}</b>${v}</span>`)
-          .join("");
 
         const latlngs = points.map((p) => [p.lat, p.lon]);
 

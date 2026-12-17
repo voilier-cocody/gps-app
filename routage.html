@@ -94,9 +94,9 @@
             <label><input type="checkbox" name="affichage" value="ventApp" /> 🧭 Vent app.</label>
             <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
             <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
-            <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:10px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:10px;"></span></label>
           </div>
           <div class="modeles" id="selRoutage" title="Routage à afficher (un par modèle météo)">
+            <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé</label>
             <label><input type="radio" name="modele" value="gfs_seamless" checked /> 🧭 GFS</label>
             <label><input type="radio" name="modele" value="icon_seamless" /> 🧭 ICON</label>
             <label><input type="radio" name="modele" value="ecmwf_ifs025" /> 🧭 ECMWF</label>
@@ -959,7 +959,6 @@
 
       async function charger() {
         let gpxText;
-        logAction("charger() : destination…", true);
         const c0 = cfg();
         if (c0.token) {
           try {
@@ -982,19 +981,16 @@
             console.warn("destination.json illisible :", e);
           }
         }
-        logAction(`charger() : GPX ${modeleCourant}…`, true);
         try {
           const r = await fetchSansCache(urlGpx(modeleCourant));
           if (!r.ok) throw new Error("HTTP " + r.status);
           gpxText = await r.text();
-          logAction(`charger() : GPX reçu (${gpxText.length} o)`, true);
         } catch (e) {
           logAction(`Impossible de lire routage-${modeleCourant}.gpx : ${e.message}`, false);
           return;
         }
         try {
           afficher(gpxText);
-          logAction(`✓ routage ${modeleCourant} chargé (${pointsRoutage.length} points)`, true);
         } catch (e) {
           console.error("afficher() a planté :", e);
           logAction(`Erreur d'affichage (${modeleCourant}) : ${e.message}`, false);
@@ -1345,8 +1341,7 @@
           if (modeleCourant === r.value) return;
           modeleCourant = r.value;
           logAction("Routage « " + r.value + " » — rechargement…", true);
-          charger().then(() => logAction("charger() terminé", true))
-                    .catch((e) => logAction("charger() a planté : " + e.message, false));
+          charger().catch((e) => logAction("Erreur de chargement : " + e.message, false));
         });
       });
       chargerDestination();

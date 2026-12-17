@@ -122,7 +122,6 @@
     <script src="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.js"></script>
     <script>
       const URL_GPX = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage/routage.gpx";
-      const URL_ROUTAGE_JSON = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage.json";
       const URL_DESTINATION = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/destination.json";
       // Grille vent calculée par le workflow meteo.yml en même temps que le routage :
       // les particules utilisent ainsi les mêmes prévisions que la route (pas de décalage).
@@ -556,6 +555,10 @@
                 centreLon: centreFichier ? centreFichier.lon : lonC,
               };
               majVent = "vent.json · maj " + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
+              if (typeof data.modeleMeteo === "string" && data.modeleMeteo) {
+                dernierModeleMeteo = data.modeleMeteo;
+                majFraicheur();
+              }
               console.log("Grille vent lue depuis vent.json (workflow, " + data.times.length + " h)");
               return true;
             }
@@ -991,16 +994,6 @@
         } catch (e) {
           $("meta-champs").innerHTML = `<span class="champ err">Impossible de lire routage.gpx : ${e.message}</span>`;
           return;
-        }
-        try {
-          const rj = await fetchSansCache(URL_ROUTAGE_JSON);
-          if (rj.ok) {
-            const j = await rj.json();
-            dernierModeleMeteo = typeof j.modeleMeteo === "string" ? j.modeleMeteo : null;
-            majFraicheur();
-          }
-        } catch (e) {
-          console.warn("routage.json illisible (modèle météo non affiché) :", e.message);
         }
         afficher(gpxText);
       }

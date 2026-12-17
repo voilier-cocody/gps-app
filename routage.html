@@ -87,8 +87,8 @@
         <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:9px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:9px;"></span></label>
       </span>
       <span style="margin-left:auto; display:flex; gap:12px;">
-        <label><input type="radio" name="mode-vent" value="vent" checked /> 🌬️ Vent</label>
-        <label><input type="radio" name="mode-vent" value="ventApp" /> 🧭 Vent app.</label>
+        <label><input type="checkbox" name="affichage" value="vent" /> 🌬️ Vent</label>
+        <label><input type="checkbox" name="affichage" value="ventApp" /> 🧭 Vent app.</label>
         <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
         <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
       </span>
@@ -474,16 +474,6 @@
             ["vent", "ventApp", "mer", "rafales"].forEach((m) => { etatAffichage[m] = brut[m] === true; });
           }
         } catch (e) { /* ancienne valeur texte ("vent") : on garde les défauts */ }
-        if (!etatAffichage.vent && !etatAffichage.ventApp && !etatAffichage.mer && !etatAffichage.rafales && !etatAffichage.particules) etatAffichage.vent = true;
-        document.querySelectorAll('input[name="mode-vent"]').forEach((r) => {
-          r.checked = r.value === "ventApp" ? etatAffichage.ventApp === true : etatAffichage.vent === true;
-          r.addEventListener("change", () => {
-            etatAffichage.vent = r.value === "vent";
-            etatAffichage.ventApp = r.value === "ventApp";
-            try { localStorage.setItem("routage-affichage", JSON.stringify({ ...etatAffichage, particules: false })); } catch (e) {}
-            appliquerAffichage();
-          });
-        });
         document.querySelectorAll('input[name="affichage"]').forEach((cb) => {
           cb.checked = etatAffichage[cb.value] === true;
           cb.addEventListener("change", () => {

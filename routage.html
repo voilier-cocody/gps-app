@@ -1017,6 +1017,7 @@
       async function charger() {
         let gpxText;
         dernierModeleMeteo = modeleCourant;
+        logAction("charger() : destination…", true);
         const c0 = cfg();
         if (c0.token) {
           try {
@@ -1039,10 +1040,12 @@
             console.warn("destination.json illisible :", e);
           }
         }
+        logAction(`charger() : GPX ${modeleCourant}…`, true);
         try {
           const r = await fetchSansCache(urlGpx(modeleCourant));
           if (!r.ok) throw new Error("HTTP " + r.status);
           gpxText = await r.text();
+          logAction(`charger() : GPX reçu (${gpxText.length} o)`, true);
         } catch (e) {
           const msg = `Impossible de lire routage-${modeleCourant}.gpx : ${e.message}`;
           $("meta-champs").innerHTML = `<span class="champ err">${msg}</span>`;

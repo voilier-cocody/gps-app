@@ -97,6 +97,16 @@
       <div id="carte"></div>
       <div id="menu-carte">
         <div id="menu-panneau">
+          <select id="selModeleMeteo" class="bouton-carte" title="Modèle météo utilisé pour le routage (Open-Meteo)">
+            <option value="gfs_seamless">GFS (défaut)</option>
+            <option value="ecmwf_ifs025">ECMWF IFS 0.25°</option>
+            <option value="icon_seamless">ICON Seamless</option>
+            <option value="gfs_graphcast">GFS GraphCast</option>
+            <option value="ecmwf_ifs04">ECMWF IFS 0.4°</option>
+            <option value="bom_access_global">BOM ACCESS-G</option>
+            <option value="metoffice_unified_model_global">Met Office UM</option>
+            <option value="jma_msm">JMA MSM</option>
+          </select>
           <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
           <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
         </div>
@@ -1217,13 +1227,15 @@
         const c = cfg();
         if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
         const btn = $("btnUpdate");
+        const selModele = $("selModeleMeteo");
+        const modele = selModele ? selModele.value : "gfs_seamless";
         btn.disabled = true;
-        logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ")…", true);
+        logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ") avec le modèle " + modele + "…", true);
         try {
           const r = await gh(c, `/repos/${c.repo}/actions/workflows/${FICHIER_WORKFLOW}/dispatches`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ref: c.branch }),
+            body: JSON.stringify({ ref: c.branch, inputs: { modele: modele } }),
           });
           if (r.status === 204) {
             logAction("✓ Workflow " + FICHIER_WORKFLOW + " relancé sur « " + c.branch + " » — surveillance du nouveau routage toutes les 30 s…", true);

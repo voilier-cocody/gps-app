@@ -137,6 +137,7 @@
       const COULEUR_NORMALE = "#2563eb";
       const COULEUR_DANGER = "#e74c3c";
       const COULEUR_VENT_20KT = "#f1c40f";
+      const COULEUR_WARNING = "#f97316";
       const COULEUR_MOTEUR = "#16a34a";
       const VITESSE_MOTEUR_ND = 5;
 
@@ -293,6 +294,22 @@
           }
         }
         return out;
+      }
+
+      // Seuils intermédiaires (orange) : rafales 20-30 nd, vent apparent 20-30 nd,
+      // vagues 1-2 m, houle 1-2 m. Le danger (rouge) reste prioritaire.
+      function estWarning(p) {
+        const rafales = p.rafales != null ? parseFloat(p.rafales) : null;
+        if (rafales != null && rafales >= 20) return true;
+        if (p.vent != null && p.ventDir != null && p.cap != null && p.vitesse != null) {
+          const aws = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), parseFloat(p.vent), parseFloat(p.ventDir)).aws;
+          if (aws >= 20) return true;
+        }
+        const vagues = p.vagues != null ? parseFloat(p.vagues) : null;
+        if (vagues != null && vagues >= 1) return true;
+        const houle = p.houle != null ? parseFloat(p.houle) : null;
+        if (houle != null && houle >= 1) return true;
+        return false;
       }
 
       function formaterDuree(ms) {
@@ -1062,7 +1079,8 @@
           const a = points[i], b = points[i + 1];
           const depassements = depassementsSegment(a, b);
           const auMoteur = estMoteur(a) || estMoteur(b);
-          const couleur = depassements.length ? COULEUR_DANGER : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
+          const warning = estWarning(a) || estWarning(b);
+          const couleur = depassements.length ? COULEUR_DANGER : warning ? COULEUR_WARNING : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
           couleursSegments.push(couleur);
           L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
         }

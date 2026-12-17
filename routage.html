@@ -434,7 +434,9 @@
         const el = $("bandeau-point");
         if (!el) return;
         if (i < 0 || i >= pointsRoutage.length) {
-          el.classList.add("hidden");
+          const t = el.querySelector("table");
+          if (t) t.remove();
+          el.classList.remove("hidden");
           return;
         }
         const p = pointsRoutage[i];
@@ -1042,14 +1044,18 @@
           if (!r.ok) throw new Error("HTTP " + r.status);
           gpxText = await r.text();
         } catch (e) {
-          $("meta-champs").innerHTML = `<span class="champ err">Impossible de lire routage-${modeleCourant}.gpx : ${e.message}</span>`;
+          const msg = `Impossible de lire routage-${modeleCourant}.gpx : ${e.message}`;
+          $("meta-champs").innerHTML = `<span class="champ err">${msg}</span>`;
+          logAction(msg, false);
           return;
         }
         try {
           afficher(gpxText);
         } catch (e) {
           console.error("afficher() a planté :", e);
-          $("meta-champs").innerHTML = `<span class="champ err">Erreur d'affichage (${modeleCourant}) : ${e.message}</span>`;
+          const msg = `Erreur d'affichage (${modeleCourant}) : ${e.message}`;
+          $("meta-champs").innerHTML = `<span class="champ err">${msg}</span>`;
+          logAction(msg, false);
         }
       }
 

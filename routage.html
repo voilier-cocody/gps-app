@@ -122,6 +122,7 @@
     <script src="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.js"></script>
     <script>
       const URL_GPX = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage/routage.gpx";
+      const URL_ROUTAGE_JSON = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage.json";
       const URL_DESTINATION = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/destination.json";
       // Grille vent calculée par le workflow meteo.yml en même temps que le routage :
       // les particules utilisent ainsi les mêmes prévisions que la route (pas de décalage).
@@ -349,6 +350,7 @@
       const coucheMer = L.layerGroup();
       const coucheRafales = L.layerGroup();
       let dernierTempsGpx = null;
+      let dernierModeleMeteo = null;
       let pollEnCours = null;
       let marqueurs = [];
       let coqueMarker = null; // icône de coque affichée sur le point courant (navigation ‹ ›)
@@ -384,7 +386,8 @@
         if (!el || !dernierTempsGpx) return;
         const age = Date.now() - new Date(dernierTempsGpx).getTime();
         const cls = age <= 2 * 3600e3 ? "ok" : age <= 12 * 3600e3 ? "warn" : "err";
-        el.innerHTML = `<span class="champ ${cls}"><b>Calcul</b>${fmtHeure(dernierTempsGpx)} (${formaterAnciennete(age)})</span>`;
+        const modele = dernierModeleMeteo ? ` · modèle ${dernierModeleMeteo}` : "";
+        el.innerHTML = `<span class="champ ${cls}"><b>Calcul</b>${fmtHeure(dernierTempsGpx)}${modele} (${formaterAnciennete(age)})</span>`;
       }
       setInterval(majFraicheur, 30000);
 
@@ -988,6 +991,16 @@
         } catch (e) {
           $("meta-champs").innerHTML = `<span class="champ err">Impossible de lire routage.gpx : ${e.message}</span>`;
           return;
+        }
+        try {
+          const rj = await fetchSansCache(URL_ROUTAGE_JSON);
+          if (rj.ok) {
+            const j = await rj.json();
+            dernierModeleMeteo = typeof j.modeleMeteo === "string" ? j.modeleMeteo : null;
+            majFraicheur();
+          }
+        } catch (e) {
+          console.warn("routage.json illisible (modèle météo non affiché) :", e.message);
         }
         afficher(gpxText);
       }

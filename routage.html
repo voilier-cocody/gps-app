@@ -1398,8 +1398,11 @@
         $("btnMenu").textContent = p.classList.contains("hidden") ? "☰" : "✖";
       };
       document.querySelectorAll('#selRoutage input[name="modele"]').forEach((r) => {
-        r.addEventListener("change", () => {
-          if (!r.checked) return;
+        r.checked = r.value === modeleCourant;
+        r.parentElement.addEventListener("click", (e) => {
+          e.preventDefault();
+          r.checked = true;
+          if (modeleCourant === r.value) return;
           modeleCourant = r.value;
           charger();
         });

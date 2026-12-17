@@ -97,15 +97,10 @@
       <div id="carte"></div>
       <div id="menu-carte">
         <div id="menu-panneau">
-          <select id="selModeleMeteo" class="bouton-carte" title="Modèle météo utilisé pour le routage (Open-Meteo)">
-            <option value="gfs_seamless">GFS (défaut)</option>
-            <option value="ecmwf_ifs025">ECMWF IFS 0.25°</option>
-            <option value="icon_seamless">ICON Seamless</option>
-            <option value="gfs_graphcast">GFS GraphCast</option>
-            <option value="ecmwf_ifs04">ECMWF IFS 0.4°</option>
-            <option value="bom_access_global">BOM ACCESS-G</option>
-            <option value="metoffice_unified_model_global">Met Office UM</option>
-            <option value="jma_msm">JMA MSM</option>
+          <select id="selRoutage" class="bouton-carte" title="Routage à afficher (un par modèle météo)">
+            <option value="gfs_seamless">🧭 GFS</option>
+            <option value="icon_seamless">🧭 ICON</option>
+            <option value="ecmwf_ifs025">🧭 ECMWF</option>
           </select>
           <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
           <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
@@ -121,11 +116,17 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.js"></script>
     <script>
-      const URL_GPX = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/routage/routage.gpx";
-      const URL_DESTINATION = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/destination.json";
-      // Grille vent calculée par le workflow meteo.yml en même temps que le routage :
-      // les particules utilisent ainsi les mêmes prévisions que la route (pas de décalage).
-      const URL_JSON_VENT = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/vent.json";
+      const BASE = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/";
+      // Trois routages calculés par le workflow meteo.yml, un par modèle météo.
+      const MODELES = [
+        { id: "gfs_seamless", label: "GFS" },
+        { id: "icon_seamless", label: "ICON" },
+        { id: "ecmwf_ifs025", label: "ECMWF" },
+      ];
+      let modeleCourant = "gfs_seamless";
+      const urlGpx = (m) => BASE + "routage/routage-" + m + ".gpx";
+      const urlVentJson = (m) => BASE + "vent-" + m + ".json";
+      const URL_DESTINATION = BASE + "destination.json";
       const NS_RTX = "https://github.com/voilier-cocody/mes-traces-gpx/routage";
       const SEUILS_METEO = [
         { code: "vent_fort", label: "Vent fort", champ: "vent", seuil: 25, unite: "nd" },
@@ -535,11 +536,11 @@
 
       // Charge (ou recharge) les séries horaires vent. Source : vent.json (workflow),
       // sinon repli Open-Meteo sur la bbox de la route + 1° de marge (voir ci-dessous).
-      async function chargerSeriesVent(latC, lonC) {
-        // 1) Priorité : vent.json généré par le workflow (mêmes prévisions que le routage).
+      async function chargerSeriesVent(latC, lonC, modele) {
+        // 1) Priorité : vent-<modele>.json généré par le workflow (mêmes prévisions que le routage).
         //    On l'ignore s'il est centré à plus de 1° de la route demandée (vieux routage).
         try {
-          const r = await fetchSansCache(URL_JSON_VENT);
+          const r = await fetchSansCache(urlVentJson(modele || modeleCourant));
           if (r.ok) {
             const data = await r.json();
             const b = data && data.bbox ? data.bbox : null;
@@ -554,7 +555,7 @@
                 centreLat: centreFichier ? centreFichier.lat : latC,
                 centreLon: centreFichier ? centreFichier.lon : lonC,
               };
-              majVent = "vent.json · maj " + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
+              majVent = `vent-${modele || modeleCourant}.json · maj ` + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
               if (typeof data.modeleMeteo === "string" && data.modeleMeteo) {
                 dernierModeleMeteo = data.modeleMeteo;
                 majFraicheur();
@@ -564,7 +565,7 @@
             }
           }
         } catch (e) {
-          console.warn("vent.json illisible, repli sur Open-Meteo direct :", e.message);
+          console.warn("vent-<modele>.json illisible, repli sur Open-Meteo direct :", e.message);
         }
         // 2) Repli : calcul direct Open-Meteo sur la bbox de la route + 1° de marge
         //    (même règle que vent.json côté serveur), arrondie à 0,5°. Une requête
@@ -691,7 +692,7 @@
           ]);
           if (typeof L.velocityLayer !== "function") return;
           const c = centreGrilleVent();
-          const ok = await chargerSeriesVent(c.lat, c.lon);
+          const ok = await chargerSeriesVent(c.lat, c.lon, modeleCourant);
           if (!ok) return;
           // Par défaut : heure du premier point de la route (départ)
           coucheParticules = L.velocityLayer({
@@ -762,7 +763,7 @@
         const c = centreDeLaRoute();
         if (!c) return;
         if (Math.abs(c.lat - seriesVentHoraires.centreLat) > 0.5 || Math.abs(c.lon - seriesVentHoraires.centreLon) > 0.5) {
-          chargerSeriesVent(c.lat, c.lon)
+          chargerSeriesVent(c.lat, c.lon, modeleCourant)
             .then((ok) => {
               if (ok && coucheParticules) {
                 const i = Math.max(0, idxNav);
@@ -965,6 +966,7 @@
 
       async function charger() {
         let gpxText;
+        dernierModeleMeteo = modeleCourant;
         const c0 = cfg();
         if (c0.token) {
           try {
@@ -988,11 +990,11 @@
           }
         }
         try {
-          const r = await fetchSansCache(URL_GPX);
+          const r = await fetchSansCache(urlGpx(modeleCourant));
           if (!r.ok) throw new Error("HTTP " + r.status);
           gpxText = await r.text();
         } catch (e) {
-          $("meta-champs").innerHTML = `<span class="champ err">Impossible de lire routage.gpx : ${e.message}</span>`;
+          $("meta-champs").innerHTML = `<span class="champ err">Impossible de lire routage-${modeleCourant}.gpx : ${e.message}</span>`;
           return;
         }
         afficher(gpxText);
@@ -1106,7 +1108,7 @@
         // re-rendus dessus dès réception pour rester identiques aux particules.
         const c0 = centreDeLaRoute();
         if (c0) {
-          chargerSeriesVent(c0.lat, c0.lon)
+          chargerSeriesVent(c0.lat, c0.lon, modeleCourant)
             .then((ok) => { if (ok) { ajouterBarbules(); majBandeauPoint(idxNav); } })
             .catch((e) => console.warn("Chargement grille vent :", e.message));
         }
@@ -1204,7 +1206,7 @@
         pollEnCours = setInterval(async () => {
           tentatives++;
           try {
-            const r = await fetchSansCache(URL_GPX);
+            const r = await fetchSansCache(urlGpx(modeleCourant));
             if (r.ok) {
               const texte = await r.text();
               const m = texte.match(/<metadata>[\s\S]*?<time>([^<]*)<\/time>/);
@@ -1233,15 +1235,13 @@
         const c = cfg();
         if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
         const btn = $("btnUpdate");
-        const selModele = $("selModeleMeteo");
-        const modele = selModele ? selModele.value : "gfs_seamless";
         btn.disabled = true;
-        logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ") avec le modèle " + modele + "…", true);
+        logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ") — calcul des 3 routages (GFS, ICON, ECMWF)…", true);
         try {
           const r = await gh(c, `/repos/${c.repo}/actions/workflows/${FICHIER_WORKFLOW}/dispatches`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ref: c.branch, inputs: { modele: modele } }),
+            body: JSON.stringify({ ref: c.branch }),
           });
           if (r.status === 204) {
             logAction("✓ Workflow " + FICHIER_WORKFLOW + " relancé sur « " + c.branch + " » — surveillance du nouveau routage toutes les 30 s…", true);
@@ -1343,6 +1343,11 @@
 
       $("btnUpdate").onclick = relancerWorkflow;
       $("btnQuitter").onclick = () => { window.location.href = "index.html"; };
+      $("selRoutage").onchange = (e) => {
+        modeleCourant = e.target.value;
+        $("selRoutage").blur();
+        charger();
+      };
       chargerDestination();
 
       charger();

@@ -1404,6 +1404,7 @@
           r.checked = true;
           if (modeleCourant === r.value) return;
           modeleCourant = r.value;
+          logAction("Routage « " + r.value + " » — rechargement…", true);
           charger();
         });
       });

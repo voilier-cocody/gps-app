@@ -44,15 +44,16 @@
         position: absolute; top: 80px; right: 12px; z-index: 1001;
         display: flex; flex-direction: column; gap: 12px;
         background: rgba(19, 28, 46, .96); border: 1px solid #26324a; border-radius: 16px;
-        padding: 14px; width: min(78vw, 260px); box-shadow: 0 8px 24px rgba(0,0,0,.5);
+        padding: 14px; width: min(86vw, 320px); box-shadow: 0 8px 24px rgba(0,0,0,.5);
       }
       #panneau-menu select {
         width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #4b5563;
         background: #1c2740; color: #e5eaf3; font-size: 14px; font-weight: 600;
       }
-      #panneau-menu .cases { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-      #panneau-menu .cases label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-      #panneau-menu .cases input { width: 18px; height: 18px; accent-color: #2563eb; }
+      .panneau-colonnes { display: flex; gap: 14px; }
+      .panneau-colonnes .cases, .panneau-colonnes .modeles { display: flex; flex-direction: column; gap: 8px; font-size: 13px; flex: 1; }
+      .panneau-colonnes label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+      .panneau-colonnes input { width: 18px; height: 18px; accent-color: #2563eb; }
       #panneau-menu .ligne-boutons { display: flex; gap: 10px; }
       #panneau-menu .ligne-boutons .bouton-carte { flex: 1; }
       #actions-texte { font-size: 11px; line-height: 1.4; }
@@ -105,17 +106,19 @@
       <div id="carte"></div>
       <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
       <div id="panneau-menu" class="hidden">
-        <div id="selRoutage" class="liste-modeles" title="Routage à afficher (un par modèle météo)">
-          <button type="button" data-modele="gfs_seamless" class="actif">🧭 GFS</button>
-          <button type="button" data-modele="icon_seamless">🧭 ICON</button>
-          <button type="button" data-modele="ecmwf_ifs025">🧭 ECMWF</button>
-        </div>
-        <div class="cases">
-          <label><input type="checkbox" name="affichage" value="vent" /> 🌬️ Vent</label>
-          <label><input type="checkbox" name="affichage" value="ventApp" /> 🧭 Vent app.</label>
-          <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
-          <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
-          <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:10px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:10px;"></span></label>
+        <div class="panneau-colonnes">
+          <div class="cases">
+            <label><input type="checkbox" name="affichage" value="vent" /> 🌬️ Vent</label>
+            <label><input type="checkbox" name="affichage" value="ventApp" /> 🧭 Vent app.</label>
+            <label><input type="checkbox" name="affichage" value="rafales" /> 💨 Rafales</label>
+            <label><input type="checkbox" name="affichage" value="mer" /> 🌊 Mer</label>
+            <label><input type="checkbox" name="affichage" value="particules" /> 🌀 Vent animé<span id="heure-vent-anime" style="opacity:.6; font-size:10px;"></span><span id="maj-vent-anime" style="opacity:.6; font-size:10px;"></span></label>
+          </div>
+          <div class="modeles" id="selRoutage" title="Routage à afficher (un par modèle météo)">
+            <label><input type="radio" name="modele" value="gfs_seamless" checked /> 🧭 GFS</label>
+            <label><input type="radio" name="modele" value="icon_seamless" /> 🧭 ICON</label>
+            <label><input type="radio" name="modele" value="ecmwf_ifs025" /> 🧭 ECMWF</label>
+          </div>
         </div>
         <div id="actions-texte"></div>
         <div class="ligne-boutons">
@@ -1394,12 +1397,12 @@
         p.classList.toggle("hidden");
         $("btnMenu").textContent = p.classList.contains("hidden") ? "☰" : "✖";
       };
-      document.querySelectorAll("#selRoutage button").forEach((b) => {
-        b.onclick = () => {
-          modeleCourant = b.dataset.modele;
-          document.querySelectorAll("#selRoutage button").forEach((x) => x.classList.toggle("actif", x === b));
+      document.querySelectorAll('#selRoutage input[name="modele"]').forEach((r) => {
+        r.addEventListener("change", () => {
+          if (!r.checked) return;
+          modeleCourant = r.value;
           charger();
-        };
+        });
       });
       chargerDestination();
 

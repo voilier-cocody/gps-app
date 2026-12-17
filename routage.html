@@ -1420,7 +1420,8 @@
           if (modeleCourant === r.value) return;
           modeleCourant = r.value;
           logAction("Routage « " + r.value + " » — rechargement…", true);
-          charger();
+          charger().then(() => logAction("charger() terminé", true))
+                    .catch((e) => logAction("charger() a planté : " + e.message, false));
         });
       });
       chargerDestination();

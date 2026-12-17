@@ -17,19 +17,24 @@
       }
       html, body { margin: 0; height: 100%; }
       body { display: flex; flex-direction: column; }
-      #metadonnees {
-        display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-        padding: 8px 14px; background: #131c2e; border-bottom: 1px solid #26324a;
-        font-size: 12px;
+      #bandeau-point .meta-ligne {
+        display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-bottom: 6px;
+        font-size: 11px;
       }
-      #metadonnees .champ {
+      #bandeau-point .champ {
         white-space: nowrap; background: #1c2740; border: 1px solid #26324a;
-        border-radius: 8px; padding: 3px 10px;
+        border-radius: 8px; padding: 2px 8px;
       }
-      #metadonnees .champ b { opacity: .6; font-weight: 600; margin-right: 6px; }
-      #metadonnees .err { color: #f87171; }
-      #metadonnees .ok { color: #4ade80; }
-      #metadonnees .warn { color: #f59e0b; }
+      #bandeau-point .champ b { opacity: .6; font-weight: 600; margin-right: 5px; }
+      #bandeau-point .err { color: #f87171; }
+      #bandeau-point .ok { color: #4ade80; }
+      #bandeau-point .warn { color: #f59e0b; }
+      .liste-modeles { display: flex; flex-direction: column; gap: 6px; }
+      .liste-modeles button {
+        padding: 10px; border-radius: 10px; border: 1px solid #4b5563; cursor: pointer;
+        background: #1c2740; color: #e5eaf3; font-size: 14px; font-weight: 600; text-align: left;
+      }
+      .liste-modeles button.actif { background: #2563eb; border-color: #2563eb; color: #fff; }
       #carte-conteneur { position: relative; flex: 1; }
       #carte { width: 100%; height: 100%; }
       #btnMenu {
@@ -96,16 +101,15 @@
     </style>
   </head>
   <body>
-    <div id="metadonnees"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
     <div id="carte-conteneur">
       <div id="carte"></div>
       <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
       <div id="panneau-menu" class="hidden">
-        <select id="selRoutage" title="Routage à afficher (un par modèle météo)">
-          <option value="gfs_seamless">🧭 GFS</option>
-          <option value="icon_seamless">🧭 ICON</option>
-          <option value="ecmwf_ifs025">🧭 ECMWF</option>
-        </select>
+        <div id="selRoutage" class="liste-modeles" title="Routage à afficher (un par modèle météo)">
+          <button type="button" data-modele="gfs_seamless" class="actif">🧭 GFS</button>
+          <button type="button" data-modele="icon_seamless">🧭 ICON</button>
+          <button type="button" data-modele="ecmwf_ifs025">🧭 ECMWF</button>
+        </div>
         <div class="cases">
           <label><input type="checkbox" name="affichage" value="vent" /> 🌬️ Vent</label>
           <label><input type="checkbox" name="affichage" value="ventApp" /> 🧭 Vent app.</label>
@@ -121,7 +125,9 @@
       </div>
       <div id="nav-points">
         <button id="btnPrev" title="Point précédent">‹</button>
-        <div id="bandeau-point" class="hidden"></div>
+        <div id="bandeau-point" class="hidden">
+          <div class="meta-ligne"><span id="meta-champs"><span class="champ err">Chargement du routage…</span></span><span id="meta-fraicheur"></span></div>
+        </div>
         <button id="btnNext" title="Point suivant">›</button>
       </div>
     </div>
@@ -453,10 +459,13 @@
           const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), w.vitesse, w.dir);
           vaTxt = txtSeuil("vent_fort", va.aws, `${va.aws.toFixed(1)} nd de ${roseDesVents(va.dirApp)} (${allureDepuisAwa(va.awa)})`);
         }
-        const distRest = Math.max(0, distTotaleRoute - (distCumRoute[i] || 0));
+        const distParcourue = distCumRoute[i] || 0;
+        const dernierTemps = pointsRoutage.length && pointsRoutage[pointsRoutage.length - 1].time
+          ? pointsRoutage[pointsRoutage.length - 1].time : null;
+        const etaTxt = dernierTemps ? " · ETA " + fmtHeure(dernierTemps) : "";
         const lig = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
         let html = `<table class="bandeau-tab">` +
-          `<tr><th colspan="2">Point ${i + 1} / ${pointsRoutage.length} · Reste ${distRest.toFixed(1)} mn</th></tr>` +
+          `<tr><th colspan="2">${distParcourue.toFixed(1)} / ${distTotaleRoute.toFixed(1)} mn${etaTxt}</th></tr>` +
           lig("Heure", p.time ? fmtHeure(p.time) : "—") +
           lig("Cap", p.cap != null ? p.cap + "°" : "—") +
           lig("Vitesse", p.vitesse != null ? p.vitesse + " nd" : "—") +
@@ -1385,11 +1394,13 @@
         p.classList.toggle("hidden");
         $("btnMenu").textContent = p.classList.contains("hidden") ? "☰" : "✖";
       };
-      $("selRoutage").onchange = (e) => {
-        modeleCourant = e.target.value;
-        $("selRoutage").blur();
-        charger();
-      };
+      document.querySelectorAll("#selRoutage button").forEach((b) => {
+        b.onclick = () => {
+          modeleCourant = b.dataset.modele;
+          document.querySelectorAll("#selRoutage button").forEach((x) => x.classList.toggle("actif", x === b));
+          charger();
+        };
+      });
       chargerDestination();
 
       charger();

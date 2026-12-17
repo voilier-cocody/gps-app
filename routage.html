@@ -19,9 +19,11 @@
       body { display: flex; flex-direction: column; }
       #carte-conteneur { position: relative; flex: 1; }
       #carte { width: 100%; height: 100%; }
-      #btnMenu {
+      #menu-haut {
         position: absolute; top: 12px; right: 12px; z-index: 1001;
+        display: flex; gap: 8px;
       }
+      #btnMenu {
       #panneau-menu {
         position: absolute; top: 80px; right: 12px; z-index: 1001;
         display: flex; flex-direction: column; gap: 12px;
@@ -36,8 +38,6 @@
       .panneau-colonnes .cases, .panneau-colonnes .modeles { display: flex; flex-direction: column; gap: 8px; font-size: 13px; flex: 1; }
       .panneau-colonnes label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
       .panneau-colonnes input { width: 18px; height: 18px; accent-color: #2563eb; }
-      #panneau-menu .ligne-boutons { display: flex; gap: 10px; }
-      #panneau-menu .ligne-boutons .bouton-carte { flex: 1; }
       #actions-texte { font-size: 11px; line-height: 1.4; }
       #actions-texte .ok { color: #4ade80; }
       #actions-texte .err { color: #f87171; }
@@ -86,7 +86,11 @@
   <body>
     <div id="carte-conteneur">
       <div id="carte"></div>
-      <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
+      <div id="menu-haut">
+        <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
+        <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
+        <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
+      </div>
       <div id="panneau-menu" class="hidden">
         <div class="panneau-colonnes">
           <div class="cases">
@@ -103,10 +107,6 @@
           </div>
         </div>
         <div id="actions-texte"></div>
-        <div class="ligne-boutons">
-          <button id="btnUpdate" class="bouton-carte" title="Relancer le workflow météo (meteo.yml) — PAT avec Actions: Read and write">🔄</button>
-          <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
-        </div>
       </div>
       <div id="nav-points">
         <button id="btnPrev" title="Point précédent">‹</button>

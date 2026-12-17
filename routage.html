@@ -1051,6 +1051,7 @@
         }
         try {
           afficher(gpxText);
+          logAction(`✓ routage ${modeleCourant} chargé (${pointsRoutage.length} points)`, true);
         } catch (e) {
           console.error("afficher() a planté :", e);
           const msg = `Erreur d'affichage (${modeleCourant}) : ${e.message}`;

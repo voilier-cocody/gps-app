@@ -696,10 +696,22 @@
             maxVelocity: 30,
             // 0.006 ≈ l'équivalent m/s du 0.005 de la démo originale, ajusté pour les nœuds :
             // sinon les particules à vent faible avancent de < 0,1 px/image et restent invisibles.
-            velocityScale: 0.006,
+            velocityScale: 0.008,
             particleAge: 90,
             lineWidth: 1.6,
-            colorScale: ["#2166ac", "#67a9cf", "#a6d96a", "#fdae61", "#f46d43", "#d73027", "#a50026"],
+              colorScale: [
+              'rgb(98, 113, 183)',  //  0 m/s (~0 kt  /   0 km/h) — calme bleu-violet
+              'rgb(57, 97, 159)',   //  3 m/s (~6 kt  /  11 km/h) — brise très faible
+              'rgb(74, 148, 169)',  //  6 m/s (~12 kt /  22 km/h) — bleu-cyan
+              'rgb(77, 141, 123)',  //  9 m/s (~17 kt /  32 km/h) — turquoise-vert
+              'rgb(83, 165, 83)',   // 12 m/s (~23 kt /  43 km/h) — vert
+              'rgb(151, 165, 67)',  // 15 m/s (~29 kt /  54 km/h) — vert-olive / jaune
+              'rgb(198, 134, 49)',  // 18 m/s (~35 kt /  65 km/h) — ocre / orange
+              'rgb(184, 79, 58)',   // 21 m/s (~41 kt /  76 km/h) — rouge brique
+              'rgb(159, 44, 73)',   // 24 m/s (~47 kt /  86 km/h) — rouge carmin
+              'rgb(142, 43, 114)',  // 27 m/s (~52 kt /  97 km/h) — magenta foncé
+              'rgb(112, 46, 145)'   // 30 m/s (~58 kt / 108 km/h) — violet tempête
+            ],
           });
           coucheParticules.onDrawLayer = function () {
             if (!this._windy) { this._initWindy(this); return; }

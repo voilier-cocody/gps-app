@@ -448,7 +448,7 @@
           `</table>`;
         const al = $("infos-alertes");
         if (al) al.innerHTML = dep.length
-          ? `<div class="danger">⚠ ${dep.map((d) => `${d.label} : ${d.valeur} ${d.unite}`).join(" · ")}</div>`
+          ? dep.map((d) => `<div class="danger">⚠ ${d.label} : ${d.valeur} ${d.unite}</div>`).join("")
           : "";
         tab.innerHTML = html;
         el.classList.remove("hidden");

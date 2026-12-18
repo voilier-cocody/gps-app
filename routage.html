@@ -8,7 +8,6 @@
     <meta http-equiv="Expires" content="0" />
     <title>Routage prévu — carte</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.css" />
     <style>
       :root {
         font-family: -apple-system, system-ui, sans-serif;
@@ -123,7 +122,6 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet.fullscreen@2.4.0/Control.FullScreen.js"></script>
     <script>
       const BASE = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/";
       // Trois routages calculés par le workflow meteo.yml, un par modèle météo.
@@ -339,8 +337,8 @@
       }
 
       const carte = L.map("carte", {
-        fullscreenControl: true,
-        fullscreenControlOptions: { position: "topleft" },
+        zoomControl: false,
+        fullscreenControl: false,
       });
 
       const vueSatellite = L.tileLayer(

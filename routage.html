@@ -41,12 +41,20 @@
       #actions-texte .ok { color: #4ade80; }
       #actions-texte .err { color: #f87171; }
       #nav-points {
-        position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 1000;
-        display: flex; align-items: center; gap: 12px;
+        position: absolute; bottom: 16px; left: 0; right: 0; z-index: 1000;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px;
       }
-      #nav-points button, .bouton-carte {
+      .bouton-carte {
         width: 48px; height: 48px; border: 1px solid #4b5563; border-radius: 13px;
         background: rgba(107, 114, 128, .85); color: #f3f4f6; font-size: 24px;
+        font-weight: 700; cursor: pointer; line-height: 1;
+        touch-action: manipulation; user-select: none; -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #nav-points button {
+        flex: 0 0 auto;
+        width: 60px; height: 60px; border: 1px solid #4b5563; border-radius: 16px;
+        background: rgba(107, 114, 128, .85); color: #f3f4f6; font-size: 30px;
         font-weight: 700; cursor: pointer; line-height: 1;
         touch-action: manipulation; user-select: none; -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
@@ -1069,7 +1077,7 @@
             weight: 1,
             fillColor: couleurPoint,
             fillOpacity: 1,
-          }).addTo(coucheRoutage);
+          });
           marqueurs.push(marqueur);
           if (p.vagues != null || p.dirVagues != null || p.houle != null || p.dirHoule != null) {
             L.marker([p.lat, p.lon], {

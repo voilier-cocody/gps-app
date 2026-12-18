@@ -159,6 +159,7 @@
       const COULEUR_VENT_20KT = "#f1c40f";
       const COULEUR_WARNING = "#f1c40f";
       const COULEUR_MOTEUR = "#2563eb";
+      const COULEUR_MODELE = { gfs_seamless: "#9ca3af", icon_seamless: "#22d3ee", ecmwf_ifs025: "#a78bfa" };
       const VITESSE_MOTEUR_ND = 5;
 
       function estMoteur(p) {
@@ -367,6 +368,7 @@
         { maxZoom: 19, attribution: "Esri" }
       );
       L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
+      const coucheInactifs = L.layerGroup().addTo(carte);
       const coucheRoutage = L.layerGroup().addTo(carte);
       // Panneau de la coque : au-dessus de la trace (overlayPane ~400),
       // en dessous des flèches/barbules (markerPane ~600)
@@ -1016,8 +1018,38 @@
         }
       }
 
+      const cacheRoutesInactives = {};
+      async function majRoutagesInactifs() {
+        coucheInactifs.clearLayers();
+        await Promise.all(MODELES.map(async (m) => {
+          if (m.id === modeleCourant) return;
+          try {
+            let latlngs = cacheRoutesInactives[m.id];
+            if (!latlngs) {
+              const r = await fetchSansCache(urlGpx(m.id));
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              const xml = new DOMParser().parseFromString(await r.text(), "text/xml");
+              if (xml.getElementsByTagName("parsererror").length) throw new Error("GPX illisible");
+              latlngs = Array.from(xml.documentElement.getElementsByTagName("trkpt"))
+                .map((pt) => [parseFloat(pt.getAttribute("lat")), parseFloat(pt.getAttribute("lon"))]);
+              cacheRoutesInactives[m.id] = latlngs;
+            }
+            if (latlngs && latlngs.length > 1) {
+              L.polyline(latlngs, {
+                color: COULEUR_MODELE[m.id] || "#9ca3af",
+                weight: 2, opacity: 0.7,
+              }).addTo(coucheInactifs);
+            }
+          } catch (e) {
+            logAction(`Routage inactif ${m.label} illisible : ${e.message}`, false);
+          }
+        }));
+      }
+
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
+        coucheInactifs.clearLayers();
+        for (const k in cacheRoutesInactives) delete cacheRoutesInactives[k];
         coucheMer.clearLayers();
         coqueMarker = null;
         marqueurs = [];
@@ -1105,6 +1137,7 @@
         });
 
         pointsRoutage = points;
+        majRoutagesInactifs().catch((e) => logAction("Erreur routages inactifs : " + e.message, false));
         ajouterBarbules();
         rechargerVentSiRouteBougee();
         // Une seule source météo affichée : la grille vent.json, chargée dès le

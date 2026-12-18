@@ -1,0 +1,45 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const html = fs.readFileSync(path.join(__dirname, "../routage.html"), "utf8");
+
+function extraireFonction(nom) {
+  const debut = html.indexOf(`function ${nom}(`);
+  assert.notEqual(debut, -1, `Fonction ${nom} introuvable`);
+  const fins = [
+    html.indexOf("\n      function ", debut + 1),
+    html.indexOf("\n      async function ", debut + 1),
+  ].filter((index) => index !== -1);
+  assert.ok(fins.length > 0, `Fin de ${nom} introuvable`);
+  return html.slice(debut, Math.min(...fins));
+}
+
+test("construit une requête Open-Meteo avec des coordonnées appariées et le modèle choisi", () => {
+  const fabriquerUrl = new Function(`${extraireFonction("construireUrlOpenMeteo")}\nreturn construireUrlOpenMeteo;`)();
+  const url = new URL(fabriquerUrl(43.5, [5.5, 6], "icon_seamless"));
+
+  assert.equal(url.searchParams.get("latitude"), "43.5,43.5");
+  assert.equal(url.searchParams.get("longitude"), "5.5,6");
+  assert.equal(url.searchParams.get("models"), "icon_seamless");
+  assert.equal(url.searchParams.get("wind_speed_unit"), "kn");
+});
+
+test("utilise le mode moteur explicite avant l’ancien repli basé sur la vitesse", () => {
+  const fabriquerEstMoteur = new Function("VITESSE_MOTEUR_ND", `${extraireFonction("estMoteur")}\nreturn estMoteur;`);
+  const estMoteur = fabriquerEstMoteur(5);
+
+  assert.equal(estMoteur({ vitesse: "5", moteur: "0" }), false);
+  assert.equal(estMoteur({ vitesse: "4", moteur: "1" }), true);
+  assert.equal(estMoteur({ vitesse: "5" }), true);
+  assert.equal(estMoteur({ vitesse: "4" }), false);
+});
+
+test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
+  for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+    if (!/\bsrc\s*=/.test(match[1])) {
+      assert.doesNotThrow(() => new Function(match[2]));
+    }
+  }
+});

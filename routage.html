@@ -159,7 +159,6 @@
       const COULEUR_VENT_20KT = "#f1c40f";
       const COULEUR_WARNING = "#f1c40f";
       const COULEUR_MOTEUR = "#2563eb";
-      const COULEUR_MODELE = { gfs_seamless: "#9ca3af", icon_seamless: "#22d3ee", ecmwf_ifs025: "#a78bfa" };
       const VITESSE_MOTEUR_ND = 5;
 
       function estMoteur(p) {
@@ -1018,32 +1017,59 @@
         }
       }
 
+      function couleurSegment(a, b) {
+        const depassements = depassementsSegment(a, b);
+        const auMoteur = estMoteur(a) || estMoteur(b);
+        const warning = estWarning(a) || estWarning(b);
+        return depassements.length ? COULEUR_DANGER : warning ? COULEUR_WARNING : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
+      }
+
       const cacheRoutesInactives = {};
       async function majRoutagesInactifs() {
         coucheInactifs.clearLayers();
         await Promise.all(MODELES.map(async (m) => {
           if (m.id === modeleCourant) return;
           try {
-            let latlngs = cacheRoutesInactives[m.id];
-            if (!latlngs) {
+            let points = cacheRoutesInactives[m.id];
+            if (!points) {
               const r = await fetchSansCache(urlGpx(m.id));
               if (!r.ok) throw new Error("HTTP " + r.status);
               const xml = new DOMParser().parseFromString(await r.text(), "text/xml");
               if (xml.getElementsByTagName("parsererror").length) throw new Error("GPX illisible");
-              latlngs = Array.from(xml.documentElement.getElementsByTagName("trkpt"))
-                .map((pt) => [parseFloat(pt.getAttribute("lat")), parseFloat(pt.getAttribute("lon"))]);
-              cacheRoutesInactives[m.id] = latlngs;
+              points = extrairePoints(xml.documentElement);
+              cacheRoutesInactives[m.id] = points;
             }
-            if (latlngs && latlngs.length > 1) {
-              L.polyline(latlngs, {
-                color: COULEUR_MODELE[m.id] || "#9ca3af",
-                weight: 2, opacity: 0.7,
+            for (let i = 0; points && i < points.length - 1; i++) {
+              L.polyline([[points[i].lat, points[i].lon], [points[i + 1].lat, points[i + 1].lon]], {
+                color: couleurSegment(points[i], points[i + 1]),
+                weight: 2, opacity: 0.6,
               }).addTo(coucheInactifs);
             }
           } catch (e) {
             logAction(`Routage inactif ${m.label} illisible : ${e.message}`, false);
           }
         }));
+      }
+
+      function extrairePoints(racine) {
+        return Array.from(racine.getElementsByTagName("trkpt")).map((pt) => {
+          const timeEl = pt.getElementsByTagName("time")[0];
+          return {
+            lat: parseFloat(pt.getAttribute("lat")),
+            lon: parseFloat(pt.getAttribute("lon")),
+            time: timeEl ? timeEl.textContent.trim() : null,
+            cap: lireExtension(pt, "cap"),
+            twa: lireExtension(pt, "twa"),
+            vent: lireExtension(pt, "vent_nd"),
+            ventDir: lireExtension(pt, "vent_dir_deg"),
+            rafales: lireExtension(pt, "rafales_nd"),
+            vitesse: lireExtension(pt, "vitesse_nd"),
+            vagues: lireExtension(pt, "vagues_m"),
+            dirVagues: lireExtension(pt, "dir_vagues_deg"),
+            houle: lireExtension(pt, "houle_m"),
+            dirHoule: lireExtension(pt, "dir_houle_deg"),
+          };
+        });
       }
 
       function afficher(gpxText) {
@@ -1070,25 +1096,7 @@
           dernierTempsGpx = heureCalcul;
         }
 
-        const trkpts = Array.from(racine.getElementsByTagName("trkpt"));
-        const points = trkpts.map((pt) => {
-          const timeEl = pt.getElementsByTagName("time")[0];
-          return {
-            lat: parseFloat(pt.getAttribute("lat")),
-            lon: parseFloat(pt.getAttribute("lon")),
-            time: timeEl ? timeEl.textContent.trim() : null,
-            cap: lireExtension(pt, "cap"),
-            twa: lireExtension(pt, "twa"),
-            vent: lireExtension(pt, "vent_nd"),
-            ventDir: lireExtension(pt, "vent_dir_deg"),
-            rafales: lireExtension(pt, "rafales_nd"),
-            vitesse: lireExtension(pt, "vitesse_nd"),
-            vagues: lireExtension(pt, "vagues_m"),
-            dirVagues: lireExtension(pt, "dir_vagues_deg"),
-            houle: lireExtension(pt, "houle_m"),
-            dirHoule: lireExtension(pt, "dir_houle_deg"),
-          };
-        });
+        const points = extrairePoints(racine);
 
         let distTotale = 0;
         const distCum = [0];
@@ -1105,10 +1113,7 @@
         const couleursSegments = [];
         for (let i = 0; i < points.length - 1; i++) {
           const a = points[i], b = points[i + 1];
-          const depassements = depassementsSegment(a, b);
-          const auMoteur = estMoteur(a) || estMoteur(b);
-          const warning = estWarning(a) || estWarning(b);
-          const couleur = depassements.length ? COULEUR_DANGER : warning ? COULEUR_WARNING : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
+          const couleur = couleurSegment(a, b);
           couleursSegments.push(couleur);
           L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
         }

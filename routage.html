@@ -162,6 +162,8 @@
       const VITESSE_MOTEUR_ND = 5;
 
       function estMoteur(p) {
+        if (p.moteur === true || p.moteur === "1" || p.moteur === "true") return true;
+        if (p.moteur === false || p.moteur === "0" || p.moteur === "false") return false;
         return p.vitesse != null && Math.abs(parseFloat(p.vitesse) - VITESSE_MOTEUR_ND) < 0.01;
       }
 
@@ -541,11 +543,20 @@
 
       // Charge (ou recharge) les séries horaires vent. Source : vent.json (workflow),
       // sinon repli Open-Meteo sur la bbox de la route + 1° de marge (voir ci-dessous).
+      function construireUrlOpenMeteo(latitude, longitudes, modele) {
+        const latitudes = longitudes.map(() => latitude).join(",");
+        return "https://api.open-meteo.com/v1/forecast?latitude=" + latitudes +
+          "&longitude=" + longitudes.join(",") +
+          "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&forecast_days=4" +
+          "&models=" + encodeURIComponent(modele);
+      }
+
       async function chargerSeriesVent(latC, lonC, modele) {
+        const modeleActif = modele || modeleCourant;
         // 1) Priorité : vent-<modele>.json généré par le workflow (mêmes prévisions que le routage).
         //    On l'ignore s'il est centré à plus de 1° de la route demandée (vieux routage).
         try {
-          const r = await fetchSansCache(urlVentJson(modele || modeleCourant));
+          const r = await fetchSansCache(urlVentJson(modeleActif));
           if (r.ok) {
             const data = await r.json();
             const b = data && data.bbox ? data.bbox : null;
@@ -572,7 +583,7 @@
                 centreLat: centreFichier ? centreFichier.lat : latC,
                 centreLon: centreFichier ? centreFichier.lon : lonC,
               };
-              majVent = `vent-${modele || modeleCourant}.json · maj ` + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
+              majVent = `vent-${modeleActif}.json · maj ` + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
               console.log("Grille vent lue depuis vent.json (workflow, " + data.times.length + " h)");
               return true;
             }
@@ -602,15 +613,16 @@
         for (let lo = f(minLon); lo <= c(maxLon) + 1e-9; lo += PAS) lons.push(Number(lo.toFixed(3)));
         const reponses = [];
         for (const la of lats) {
-          const urlMeteo =
-            "https://api.open-meteo.com/v1/forecast?latitude=" + la +
-            "&longitude=" + lons.join(",") +
-            "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&forecast_days=4";
+          const urlMeteo = construireUrlOpenMeteo(la, lons, modeleActif);
           const partie = await fetch(urlMeteo).then((r) => {
             if (!r.ok) throw new Error("Open-Meteo KO (HTTP " + r.status + ")");
             return r.json();
           });
+          if (partie && partie.error) {
+            throw new Error("Open-Meteo : " + (partie.reason || "erreur inconnue"));
+          }
           if (Array.isArray(partie)) reponses.push(...partie);
+          else if (partie) reponses.push(partie);
         }
         if (reponses.length === 0) return false;
         const avecHoraires = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) && Array.isArray(r.hourly.wind_speed_10m));
@@ -684,7 +696,7 @@
           }
         }
         seriesVentHoraires = { times, u: serieU, v: serieV, nx, ny, lo1, la1, lo2, la2, dx, dy, centreLat: latC, centreLon: lonC };
-        majVent = "Open-Meteo direct · maj " + new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
+        majVent = "Open-Meteo direct " + modeleActif + " · maj " + new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
         return true;
       }
 
@@ -1064,6 +1076,7 @@
             ventDir: lireExtension(pt, "vent_dir_deg"),
             rafales: lireExtension(pt, "rafales_nd"),
             vitesse: lireExtension(pt, "vitesse_nd"),
+            moteur: lireExtension(pt, "moteur"),
             vagues: lireExtension(pt, "vagues_m"),
             dirVagues: lireExtension(pt, "dir_vagues_deg"),
             houle: lireExtension(pt, "houle_m"),

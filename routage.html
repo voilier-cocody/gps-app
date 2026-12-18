@@ -36,7 +36,15 @@
       .panneau-colonnes .cases, .panneau-colonnes .modeles { display: flex; flex-direction: column; gap: 8px; font-size: 13px; flex: 1; }
       .panneau-colonnes label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
       .panneau-colonnes input { width: 18px; height: 18px; accent-color: #2563eb; }
+      #panneau-infos {
+        position: absolute; top: 12px; left: 12px; z-index: 1001;
+        max-width: min(72vw, 300px); max-height: 45vh; overflow-y: auto;
+        background: rgba(19, 28, 46, .92); border: 1px solid #26324a; border-radius: 12px;
+        padding: 8px 10px;
+      }
+      #infos-alertes .danger { color: #f87171; font-weight: 700; margin-bottom: 4px; }
       #actions-texte { font-size: 11px; line-height: 1.4; }
+      #actions-texte div { margin: 1px 0; }
       #actions-texte .ok { color: #4ade80; }
       #actions-texte .err { color: #f87171; }
       #nav-points {
@@ -97,6 +105,10 @@
         <button id="btnQuitter" class="bouton-carte" title="Retour à « Envoyer ma position »">✖</button>
         <button id="btnMenu" class="bouton-carte" title="Menu">☰</button>
       </div>
+      <div id="panneau-infos" class="hidden">
+        <div id="infos-alertes"></div>
+        <div id="actions-texte"></div>
+      </div>
       <div id="panneau-menu" class="hidden">
         <div class="panneau-colonnes">
           <div class="cases">
@@ -112,7 +124,6 @@
             <label><input type="radio" name="modele" value="ecmwf_ifs025" /> 🧭 ECMWF</label>
           </div>
         </div>
-        <div id="actions-texte"></div>
       </div>
       <div id="nav-points">
         <button id="btnPrev" title="Point précédent">‹</button>
@@ -433,9 +444,10 @@
           (p.vagues != null ? lig("🌊 Vagues", vaguesTxt) : "") +
           (p.houle != null ? lig("Houle", houleTxt) : "") +
           `</table>`;
-        if (dep.length) {
-          html += `<div class="danger">⚠ ${dep.map((d) => `${d.label} : ${d.valeur} ${d.unite}`).join(" · ")}</div>`;
-        }
+        const al = $("infos-alertes");
+        if (al) al.innerHTML = dep.length
+          ? `<div class="danger">⚠ ${dep.map((d) => `${d.label} : ${d.valeur} ${d.unite}`).join(" · ")}</div>`
+          : "";
         tab.innerHTML = html;
         el.classList.remove("hidden");
       }
@@ -1153,7 +1165,14 @@
       }
 
       function logAction(msg, ok) {
-        $("actions-texte").innerHTML = `<span class="${ok ? "ok" : "err"}">${msg}</span>`;
+        const el = $("actions-texte");
+        const panneau = $("panneau-infos");
+        const ligne = document.createElement("div");
+        ligne.innerHTML = `<span class="${ok ? "ok" : "err"}">${msg}</span>`;
+        el.appendChild(ligne);
+        while (el.children.length > 10) el.removeChild(el.firstChild);
+        panneau.classList.remove("hidden");
+        panneau.scrollTop = panneau.scrollHeight;
       }
 
       function gh(c, path, opts = {}) {

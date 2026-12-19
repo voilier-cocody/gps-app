@@ -380,6 +380,7 @@
       const coucheMer = L.layerGroup();
       const coucheRafales = L.layerGroup();
       let dernierTempsGpx = null;
+      let runIdGpx = null;
       let pollEnCours = null;
       let marqueurs = [];
       let coqueMarker = null; // icône de coque affichée sur le point courant (navigation ‹ ›)
@@ -543,6 +544,22 @@
 
       // Charge (ou recharge) les séries horaires vent. Source : vent.json (workflow),
       // sinon repli Open-Meteo sur la bbox de la route + 1° de marge (voir ci-dessous).
+      function grilleVentCompatible(data, runIdGpx, tempsGpx, maintenant = Date.now()) {
+        if (!data || typeof data.updatedAt !== "string") return false;
+        const updatedMs = Date.parse(data.updatedAt);
+        if (!Number.isFinite(updatedMs)) return false;
+        if (runIdGpx || data.runId) {
+          if (!runIdGpx || !data.runId || runIdGpx !== data.runId) return false;
+        }
+        const referenceMs = tempsGpx ? Date.parse(tempsGpx) : maintenant;
+        if (!Number.isFinite(referenceMs)) return false;
+        const ageReference = referenceMs - updatedMs;
+        const ageMaintenant = maintenant - updatedMs;
+        const ageReferenceMax = tempsGpx ? 30 * 60000 : 6 * 3600000;
+        return ageReference >= -300000 && ageReference <= ageReferenceMax &&
+          ageMaintenant >= -300000 && ageMaintenant <= 6 * 3600000;
+      }
+
       function construireUrlOpenMeteo(latitude, longitudes, modele) {
         const latitudes = longitudes.map(() => latitude).join(",");
         return "https://api.open-meteo.com/v1/forecast?latitude=" + latitudes +
@@ -575,7 +592,7 @@
               b.latMin - marge <= minLat && b.latMax + marge >= maxLat &&
               b.lonMin - marge <= minLon && b.lonMax + marge >= maxLon;
             const centreFichier = b ? { lat: (b.latMin + b.latMax) / 2, lon: (b.lonMin + b.lonMax) / 2 } : null;
-            if (data && Array.isArray(data.times) && Array.isArray(data.u) && typeof data.nx === "number" && couvreRoute) {
+            if (data && Array.isArray(data.times) && data.times.length >= 2 && Array.isArray(data.u) && Array.isArray(data.v) && Array.isArray(data.gusts) && typeof data.nx === "number" && couvreRoute && (!data.modeleMeteo || data.modeleMeteo === modeleActif) && grilleVentCompatible(data, runIdGpx, dernierTempsGpx)) {
               seriesVentHoraires = {
                 times: data.times, u: data.u, v: data.v,
                 nx: data.nx, ny: data.ny, lo1: data.lo1, la1: data.la1, lo2: data.lo2, la2: data.la2,
@@ -1105,8 +1122,24 @@
         const meta = racine.getElementsByTagName("metadata")[0];
         const nomRoutage = meta && meta.getElementsByTagName("name")[0] ? meta.getElementsByTagName("name")[0].textContent.trim() : "(sans nom)";
         const heureCalcul = meta && meta.getElementsByTagName("time")[0] ? meta.getElementsByTagName("time")[0].textContent.trim() : null;
-        if (heureCalcul) {
-          dernierTempsGpx = heureCalcul;
+        dernierTempsGpx = heureCalcul || null;
+        runIdGpx = meta ? lireExtension(meta, "run_id") : null;
+        const routeComplete = meta ? lireExtension(meta, "route_complete") : null;
+        const horizonAtteint = meta ? lireExtension(meta, "horizon_atteint") : null;
+        const horizonFin = meta ? lireExtension(meta, "horizon_fin") : null;
+        const positionPerimee = meta ? lireExtension(meta, "position_perimee") : null;
+        const positionAgeMin = meta ? lireExtension(meta, "position_age_min") : null;
+        if (positionPerimee === "1") {
+          const ageTexte = positionAgeMin !== null ? ` (âge : ${positionAgeMin} min)` : "";
+          logAction(`⚠️ Position de départ périmée${ageTexte} — route à confirmer avec une position récente.`, false);
+        }
+        const ageGpx = heureCalcul ? Date.now() - Date.parse(heureCalcul) : NaN;
+        if (Number.isFinite(ageGpx) && ageGpx > 6 * 3600000) {
+          logAction(`⚠️ Routage ancien — calcul du ${heureCalcul.replace("T", " ").slice(0, 16)} UTC.`, false);
+        }
+        if (routeComplete === "0" || horizonAtteint === "1") {
+          const finTexte = horizonFin ? horizonFin.replace("T", " ").slice(0, 16) + " UTC" : "horodatage inconnu";
+          logAction(`⚠️ Route partielle — prévisions disponibles jusqu’au ${finTexte}.`, false);
         }
 
         const points = extrairePoints(racine);
@@ -1221,7 +1254,10 @@
         const el = $("actions-texte");
         const panneau = $("panneau-infos");
         const ligne = document.createElement("div");
-        ligne.innerHTML = `<span class="${ok ? "ok" : "err"}">${msg}</span>`;
+        const span = document.createElement("span");
+        span.className = ok ? "ok" : "err";
+        span.textContent = msg;
+        ligne.appendChild(span);
         el.appendChild(ligne);
         while (el.children.length > 10) el.removeChild(el.firstChild);
         panneau.classList.remove("hidden");

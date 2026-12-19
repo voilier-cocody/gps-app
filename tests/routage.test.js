@@ -36,6 +36,20 @@ test("utilise le mode moteur explicite avant l’ancien repli basé sur la vites
   assert.equal(estMoteur({ vitesse: "4" }), false);
 });
 
+test("accepte uniquement une grille compatible avec le GPX affiché", () => {
+  const compatible = new Function(`${extraireFonction("grilleVentCompatible")}\nreturn grilleVentCompatible;`)();
+  const now = Date.parse("2026-01-01T12:00:00Z");
+  const tempsGpx = new Date(now).toISOString();
+  const data = { updatedAt: tempsGpx, runId: "run-1" };
+
+  assert.equal(compatible(data, "run-1", tempsGpx, now), true);
+  assert.equal(compatible(data, "run-2", tempsGpx, now), false);
+  assert.equal(compatible(data, null, tempsGpx, now), false);
+  assert.equal(compatible({ updatedAt: tempsGpx }, null, tempsGpx, now), true);
+  assert.equal(compatible({ updatedAt: new Date(now - 31 * 60000).toISOString() }, null, tempsGpx, now), false);
+  assert.equal(compatible({ ...data, updatedAt: new Date(now - 7 * 3600000).toISOString() }, "run-1", tempsGpx, now), false);
+});
+
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
   for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/\bsrc\s*=/.test(match[1])) {

@@ -66,6 +66,42 @@ test("place Update et Retour sous Menu sans déplacer Settings sur petit écran"
   assert.match(css, /#panneau-infos\s*\{[^}]*max-width:\s*calc\(100vw - 134px\)/);
 });
 
+test("construit des URLs distinctes pour les routes classique et évitement", () => {
+  const fabriquerUrls = new Function("BASE", "modeRoute", `
+    ${extraireFonction("urlGpx")}
+    ${extraireFonction("urlRoutageJson")}
+    return { urlGpx, urlRoutageJson };
+  `);
+  const urls = fabriquerUrls("https://example.test/", "classique");
+  assert.equal(urls.urlGpx("gfs_seamless"), "https://example.test/routage/routage-gfs_seamless.gpx");
+  assert.equal(urls.urlGpx("gfs_seamless", "evitement"), "https://example.test/routage/routage-evitement-gfs_seamless.gpx");
+  assert.equal(urls.urlRoutageJson("gfs_seamless"), "https://example.test/routage-gfs_seamless.json");
+  assert.equal(urls.urlRoutageJson("gfs_seamless", "evitement"), "https://example.test/routage-evitement-gfs_seamless.json");
+});
+
+test("compare les ETA et affiche explicitement un évitement inactif sans repli", () => {
+  const element = { textContent: "" };
+  const afficherSynthese = new Function("$", "modeRoute", "comparaisonRoutes", `
+    ${extraireFonction("resumeRouteJson")}
+    ${extraireFonction("afficherSyntheseComparaison")}
+    return afficherSyntheseComparaison;
+  `)((id) => {
+    assert.equal(id, "comparaison-routages");
+    return element;
+  }, "evitement", true);
+
+  afficherSynthese(
+    { active: true, eta: "2026-01-01T12:00:00.000Z", duree_h: 12, dangersRoute: [{ code: "vent_fort" }] },
+    { active: false, message: "Aucune route sûre dans l’horizon." }
+  );
+  assert.match(element.textContent, /Classique : 2026-01-01 12:00 UTC · 12 h · 1 danger\(s\) rouge\(s\)/);
+  assert.match(element.textContent, /Évitement : Aucune route sûre dans l’horizon\./);
+  assert.match(element.textContent, /Trait plein : évitement · pointillés : classique/);
+  assert.doesNotMatch(element.textContent, /Évitement :[^\n]*ETA/);
+  assert.match(html, /dashArray: "7 5"/);
+  assert.match(html, /if \(!erreurRoute && \(routeComplete === "0"/);
+});
+
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
   for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/\bsrc\s*=/.test(match[1])) {

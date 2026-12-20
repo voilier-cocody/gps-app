@@ -36,6 +36,9 @@
       .panneau-colonnes .cases, .panneau-colonnes .modeles { display: flex; flex-direction: column; gap: 8px; font-size: 13px; flex: 1; }
       .panneau-colonnes label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
       .panneau-colonnes input { width: 18px; height: 18px; accent-color: #2563eb; }
+      #selTypeRoute { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 13px; }
+      #selTypeRoute label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+      #selTypeRoute input { accent-color: #2563eb; }
       #panneau-infos {
         position: absolute; top: 12px; left: 12px; z-index: 1001;
         max-width: min(72vw, 250px); max-height: 45vh; overflow-y: auto;
@@ -44,6 +47,7 @@
       }
       #infos-alertes .danger { color: #f87171; font-weight: 700; margin-bottom: 4px; }
       .infos-titre { font-size: 11px; font-weight: 700; opacity: .6; margin-bottom: 3px; }
+      #comparaison-routages { font-size: 11px; line-height: 1.45; white-space: pre-line; margin: 6px 0; }
       #actions-texte { font-size: 11px; line-height: 1.4; }
       #actions-texte div { margin: 1px 0; }
       #actions-texte .ok { color: #4ade80; }
@@ -116,6 +120,7 @@
       <div id="panneau-infos">
         <div class="infos-titre">⚠️ Alertes</div>
         <div id="infos-alertes"></div>
+        <div id="comparaison-routages"></div>
         <div id="actions-texte"></div>
       </div>
       <div id="panneau-menu" class="hidden">
@@ -132,6 +137,11 @@
             <label><input type="radio" name="modele" value="icon_seamless" /> 🧭 ICON</label>
             <label><input type="radio" name="modele" value="ecmwf_ifs025" /> 🧭 ECMWF</label>
           </div>
+        </div>
+        <div class="modeles" id="selTypeRoute" title="Route principale et comparaison avec l’autre mode">
+          <label><input type="radio" name="typeRoute" value="classique" checked /> 🧭 Classique</label>
+          <label><input type="radio" name="typeRoute" value="evitement" /> 🛟 Évitement</label>
+          <label><input type="checkbox" id="comparerRoutes" checked /> ↔️ Comparer</label>
         </div>
       </div>
       <div id="nav-points">
@@ -151,7 +161,14 @@
         { id: "ecmwf_ifs025", label: "ECMWF" },
       ];
       let modeleCourant = "gfs_seamless";
-      const urlGpx = (m) => BASE + "routage/routage-" + m + ".gpx";
+      let modeRoute = "classique";
+      let comparaisonRoutes = true;
+      function urlGpx(m, typeRoute = modeRoute) {
+        return BASE + "routage/routage-" + (typeRoute === "evitement" ? "evitement-" : "") + m + ".gpx";
+      }
+      function urlRoutageJson(m, typeRoute = modeRoute) {
+        return BASE + "routage-" + (typeRoute === "evitement" ? "evitement-" : "") + m + ".json";
+      }
       const urlVentJson = (m) => BASE + "vent-" + m + ".json";
       const URL_DESTINATION = BASE + "destination.json";
       const NS_RTX = "https://github.com/voilier-cocody/mes-traces-gpx/routage";
@@ -377,6 +394,7 @@
       );
       L.layerGroup([vueSatellite, labelsVilles]).addTo(carte);
       const coucheInactifs = L.layerGroup().addTo(carte);
+      const coucheComparaison = L.layerGroup().addTo(carte);
       const coucheRoutage = L.layerGroup().addTo(carte);
       // Panneau de la coque : au-dessus de la trace (overlayPane ~400),
       // en dessous des flèches/barbules (markerPane ~600)
@@ -1013,7 +1031,67 @@
           );
       }
 
+      let generationChargement = 0;
+
+      async function lireGpxRoute(typeRoute, modele = modeleCourant) {
+        const r = await fetchSansCache(urlGpx(modele, typeRoute));
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      }
+
+      async function lireJsonRoutage(typeRoute, modele = modeleCourant) {
+        try {
+          const r = await fetchSansCache(urlRoutageJson(modele, typeRoute));
+          return r.ok ? await r.json() : null;
+        } catch (e) {
+          console.warn("JSON de routage illisible (" + typeRoute + ") :", e.message);
+          return null;
+        }
+      }
+
+      function resumeRouteJson(r, label) {
+        if (!r) return label + " : JSON indisponible";
+        if (r.active === false) return label + " : " + (r.message || "aucun routage actif");
+        const eta = r.eta ? r.eta.replace("T", " ").slice(0, 16) + " UTC" : "ETA inconnue";
+        const duree = typeof r.duree_h === "number" ? r.duree_h + " h" : "durée inconnue";
+        const dangers = Array.isArray(r.dangersRoute) ? r.dangersRoute.length : 0;
+        return label + " : " + eta + " · " + duree + " · " + dangers + " danger(s) rouge(s)";
+      }
+
+      function afficherSyntheseComparaison(classique, evitement) {
+        const lignes = [
+          resumeRouteJson(classique, "Classique"),
+          resumeRouteJson(evitement, "Évitement"),
+        ];
+        if (comparaisonRoutes) {
+          lignes.push("Trait plein : " + (modeRoute === "evitement" ? "évitement" : "classique") +
+            " · pointillés : " + (modeRoute === "evitement" ? "classique" : "évitement"));
+        }
+        $("comparaison-routages").textContent = lignes.join("\n");
+      }
+
+      function effacerRoutes() {
+        coucheRoutage.clearLayers();
+        coucheComparaison.clearLayers();
+        coucheInactifs.clearLayers();
+        coucheMer.clearLayers();
+        pointsRoutage = [];
+        marqueurs = [];
+        coqueMarker = null;
+        idxNav = -1;
+        distTotaleRoute = 0;
+        distCumRoute = [0];
+        dernierTempsGpx = null;
+        runIdGpx = null;
+        majBandeauPoint(-1);
+        $("btnPrev").disabled = true;
+        $("btnNext").disabled = true;
+      }
+
       async function charger() {
+        const generation = ++generationChargement;
+        const modeDemande = modeRoute;
+        const modeleDemande = modeleCourant;
         let gpxText;
         const c0 = cfg();
         if (c0.token) {
@@ -1037,20 +1115,50 @@
             console.warn("destination.json illisible :", e);
           }
         }
+        if (generation !== generationChargement) return;
         try {
-          const r = await fetchSansCache(urlGpx(modeleCourant));
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          gpxText = await r.text();
+          gpxText = await lireGpxRoute(modeDemande, modeleDemande);
         } catch (e) {
-          logAction(`Impossible de lire routage-${modeleCourant}.gpx : ${e.message}`, false);
+          if (generation !== generationChargement) return;
+          effacerRoutes();
+          $("comparaison-routages").textContent = "Route " + modeDemande + " indisponible — aucune route affichée.";
+          logAction(`Impossible de lire le routage ${modeDemande} ${modeleDemande} : ${e.message}`, false);
           return;
+        }
+        if (generation !== generationChargement) return;
+        const autreMode = modeDemande === "evitement" ? "classique" : "evitement";
+        let gpxAutre = null;
+        if (comparaisonRoutes) {
+          try {
+            gpxAutre = await lireGpxRoute(autreMode, modeleDemande);
+          } catch (e) {
+            if (generation === generationChargement) {
+              logAction(`Comparaison ${autreMode} indisponible : ${e.message}`, false);
+            }
+          }
+          if (generation !== generationChargement) return;
         }
         try {
           afficher(gpxText);
         } catch (e) {
           console.error("afficher() a planté :", e);
-          logAction(`Erreur d'affichage (${modeleCourant}) : ${e.message}`, false);
+          effacerRoutes();
+          logAction(`Erreur d'affichage (${modeleDemande}/${modeDemande}) : ${e.message}`, false);
+          return;
         }
+        if (gpxAutre) {
+          try {
+            afficherComparaison(gpxAutre);
+          } catch (e) {
+            logAction(`Erreur d'affichage de la comparaison ${autreMode} : ${e.message}`, false);
+          }
+        }
+        const [classique, evitement] = await Promise.all([
+          lireJsonRoutage("classique", modeleDemande),
+          lireJsonRoutage("evitement", modeleDemande),
+        ]);
+        if (generation !== generationChargement) return;
+        afficherSyntheseComparaison(classique, evitement);
       }
 
       function couleurSegment(a, b) {
@@ -1062,19 +1170,26 @@
 
       const cacheRoutesInactives = {};
       async function majRoutagesInactifs() {
+        const generation = generationChargement;
+        const mode = modeRoute;
+        const modeleActif = modeleCourant;
         coucheInactifs.clearLayers();
         await Promise.all(MODELES.map(async (m) => {
-          if (m.id === modeleCourant) return;
+          if (m.id === modeleActif) return;
           try {
-            let points = cacheRoutesInactives[m.id];
+            const cleCache = mode + ":" + m.id;
+            let points = cacheRoutesInactives[cleCache];
             if (!points) {
-              const r = await fetchSansCache(urlGpx(m.id));
+              const r = await fetchSansCache(urlGpx(m.id, mode));
               if (!r.ok) throw new Error("HTTP " + r.status);
-              const xml = new DOMParser().parseFromString(await r.text(), "text/xml");
+              const texte = await r.text();
+              if (generation !== generationChargement) return;
+              const xml = new DOMParser().parseFromString(texte, "text/xml");
               if (xml.getElementsByTagName("parsererror").length) throw new Error("GPX illisible");
               points = extrairePoints(xml.documentElement);
-              cacheRoutesInactives[m.id] = points;
+              cacheRoutesInactives[cleCache] = points;
             }
+            if (generation !== generationChargement) return;
             for (let i = 0; points && i < points.length - 1; i++) {
               L.polyline([[points[i].lat, points[i].lon], [points[i + 1].lat, points[i + 1].lon]], {
                 color: couleurSegment(points[i], points[i + 1]),
@@ -1082,9 +1197,38 @@
               }).addTo(coucheInactifs);
             }
           } catch (e) {
-            logAction(`Routage inactif ${m.label} illisible : ${e.message}`, false);
+            if (generation === generationChargement) {
+              logAction(`Routage inactif ${m.label}/${mode} illisible : ${e.message}`, false);
+            }
           }
         }));
+      }
+
+      function afficherComparaison(gpxText) {
+        coucheComparaison.clearLayers();
+        const xml = new DOMParser().parseFromString(gpxText, "text/xml");
+        if (xml.getElementsByTagName("parsererror").length) throw new Error("GPX illisible");
+        const racine = xml.documentElement;
+        const meta = racine.getElementsByTagName("metadata")[0];
+        const erreur = meta ? lireExtension(meta, "erreur") : null;
+        if (erreur) logAction("Comparaison : " + erreur, false);
+        const points = extrairePoints(racine);
+        const latlngs = [];
+        for (let i = 0; i < points.length - 1; i++) {
+          const a = points[i], b = points[i + 1];
+          const segment = [[a.lat, a.lon], [b.lat, b.lon]];
+          latlngs.push(segment[0], segment[1]);
+          L.polyline(segment, {
+            color: couleurSegment(a, b),
+            weight: 3,
+            opacity: 0.85,
+            dashArray: "7 5",
+          }).addTo(coucheComparaison);
+        }
+        const selection = pointsRoutage.map((p) => [p.lat, p.lon]);
+        if (latlngs.length + selection.length > 0) {
+          carte.fitBounds(latlngs.concat(selection), { padding: [30, 30] });
+        }
       }
 
       function extrairePoints(racine) {
@@ -1111,6 +1255,7 @@
 
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
+        coucheComparaison.clearLayers();
         coucheInactifs.clearLayers();
         for (const k in cacheRoutesInactives) delete cacheRoutesInactives[k];
         coucheMer.clearLayers();
@@ -1132,10 +1277,12 @@
         dernierTempsGpx = heureCalcul || null;
         runIdGpx = meta ? lireExtension(meta, "donnees_run_id") || lireExtension(meta, "run_id") : null;
         const routeComplete = meta ? lireExtension(meta, "route_complete") : null;
+        const erreurRoute = meta ? lireExtension(meta, "erreur") : null;
         const horizonAtteint = meta ? lireExtension(meta, "horizon_atteint") : null;
         const horizonFin = meta ? lireExtension(meta, "horizon_fin") : null;
         const positionPerimee = meta ? lireExtension(meta, "position_perimee") : null;
         const positionAgeMin = meta ? lireExtension(meta, "position_age_min") : null;
+        if (erreurRoute) logAction("⚠️ " + erreurRoute, false);
         if (positionPerimee === "1") {
           const ageTexte = positionAgeMin !== null ? ` (âge : ${positionAgeMin} min)` : "";
           logAction(`⚠️ Position de départ périmée${ageTexte} — route à confirmer avec une position récente.`, false);
@@ -1144,7 +1291,7 @@
         if (Number.isFinite(ageGpx) && ageGpx > 6 * 3600000) {
           logAction(`⚠️ Routage ancien — calcul du ${heureCalcul.replace("T", " ").slice(0, 16)} UTC.`, false);
         }
-        if (routeComplete === "0" || horizonAtteint === "1") {
+        if (!erreurRoute && (routeComplete === "0" || horizonAtteint === "1")) {
           const finTexte = horizonFin ? horizonFin.replace("T", " ").slice(0, 16) + " UTC" : "horodatage inconnu";
           logAction(`⚠️ Route partielle — prévisions disponibles jusqu’au ${finTexte}.`, false);
         }
@@ -1460,6 +1607,19 @@
           modeleCourant = r.value;
           charger().catch((e) => logAction("Erreur de chargement : " + e.message, false));
         });
+      });
+      document.querySelectorAll('#selTypeRoute input[name="typeRoute"]').forEach((r) => {
+        r.checked = r.value === modeRoute;
+        r.addEventListener("change", () => {
+          if (!r.checked || modeRoute === r.value) return;
+          modeRoute = r.value;
+          charger().catch((e) => logAction("Erreur de chargement : " + e.message, false));
+        });
+      });
+      $("comparerRoutes").checked = comparaisonRoutes;
+      $("comparerRoutes").addEventListener("change", (e) => {
+        comparaisonRoutes = e.target.checked;
+        charger().catch((e) => logAction("Erreur de chargement : " + e.message, false));
       });
       chargerDestination();
 

@@ -46,8 +46,10 @@ test("accepte uniquement une grille compatible avec le GPX affiché", () => {
   assert.equal(compatible(data, "run-2", tempsGpx, now), false);
   assert.equal(compatible(data, null, tempsGpx, now), false);
   assert.equal(compatible({ updatedAt: tempsGpx }, null, tempsGpx, now), true);
-  assert.equal(compatible({ updatedAt: new Date(now - 31 * 60000).toISOString() }, null, tempsGpx, now), false);
+  assert.equal(compatible({ updatedAt: new Date(now - 31 * 60000).toISOString() }, null, tempsGpx, now), true);
+  assert.equal(compatible({ ...data, updatedAt: new Date(now - 2 * 3600000).toISOString() }, "run-1", tempsGpx, now), true);
   assert.equal(compatible({ ...data, updatedAt: new Date(now - 7 * 3600000).toISOString() }, "run-1", tempsGpx, now), false);
+  assert.match(html, /lireExtension\(meta, "donnees_run_id"\)\s*\|\|\s*lireExtension\(meta, "run_id"\)/);
 });
 
 test("place Update et Retour sous Menu sans déplacer Settings sur petit écran", () => {

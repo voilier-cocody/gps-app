@@ -50,6 +50,18 @@ test("accepte uniquement une grille compatible avec le GPX affiché", () => {
   assert.equal(compatible({ ...data, updatedAt: new Date(now - 7 * 3600000).toISOString() }, "run-1", tempsGpx, now), false);
 });
 
+test("place Update et Retour sous Menu sans chevauchement des alertes sur petit écran", () => {
+  const media = html.match(/@media \(max-width: 600px\) \{([\s\S]*?)\n      \}/);
+  assert.ok(media, "Media query petit écran absente");
+  const css = media[1];
+  assert.match(css, /#menu-haut\s*\{[^}]*flex-direction:\s*column/);
+  assert.match(css, /#btnMenu\s*\{[^}]*order:\s*0/);
+  assert.match(css, /#btnUpdate\s*\{[^}]*order:\s*1/);
+  assert.match(css, /#btnQuitter\s*\{[^}]*order:\s*2/);
+  assert.match(css, /#panneau-menu\s*\{[^}]*top:\s*184px/);
+  assert.match(css, /#panneau-infos\s*\{[^}]*max-width:\s*calc\(100vw - 84px\)/);
+});
+
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
   for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/\bsrc\s*=/.test(match[1])) {

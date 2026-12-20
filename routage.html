@@ -96,6 +96,14 @@
         text-align: center; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
       }
       .barbule-vent { background: none; border: none; pointer-events: none; }
+      @media (max-width: 600px) {
+        #menu-haut { flex-direction: column; align-items: flex-end; }
+        #btnMenu { order: 0; }
+        #btnUpdate { order: 1; }
+        #btnQuitter { order: 2; }
+        #panneau-menu { top: 184px; }
+        #panneau-infos { max-width: calc(100vw - 84px); }
+      }
     </style>
   </head>
   <body>

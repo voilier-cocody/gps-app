@@ -562,7 +562,7 @@
         if (!Number.isFinite(referenceMs)) return false;
         const ageReference = referenceMs - updatedMs;
         const ageMaintenant = maintenant - updatedMs;
-        const ageReferenceMax = tempsGpx ? 30 * 60000 : 6 * 3600000;
+        const ageReferenceMax = 6 * 3600000;
         return ageReference >= -300000 && ageReference <= ageReferenceMax &&
           ageMaintenant >= -300000 && ageMaintenant <= 6 * 3600000;
       }
@@ -1130,7 +1130,7 @@
         const nomRoutage = meta && meta.getElementsByTagName("name")[0] ? meta.getElementsByTagName("name")[0].textContent.trim() : "(sans nom)";
         const heureCalcul = meta && meta.getElementsByTagName("time")[0] ? meta.getElementsByTagName("time")[0].textContent.trim() : null;
         dernierTempsGpx = heureCalcul || null;
-        runIdGpx = meta ? lireExtension(meta, "run_id") : null;
+        runIdGpx = meta ? lireExtension(meta, "donnees_run_id") || lireExtension(meta, "run_id") : null;
         const routeComplete = meta ? lireExtension(meta, "route_complete") : null;
         const horizonAtteint = meta ? lireExtension(meta, "horizon_atteint") : null;
         const horizonFin = meta ? lireExtension(meta, "horizon_fin") : null;

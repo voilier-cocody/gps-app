@@ -130,6 +130,19 @@ test("place Update et Retour sous Menu sans déplacer Settings sur petit écran"
   assert.match(css, /#panneau-infos\s*\{[^}]*max-width:\s*calc\(100vw - 134px\)/);
 });
 
+test("limite le panneau Alertes complet à quatre lignes visibles avec défilement", () => {
+  const panneau = html.match(/#panneau-infos\s*\{([^}]*)\}/);
+  assert.ok(panneau, "Panneau Alertes introuvable");
+  assert.match(panneau[1], /max-height:\s*64px/);
+  assert.match(panneau[1], /line-height:\s*16px/);
+  assert.match(panneau[1], /overflow-y:\s*auto/);
+  assert.match(html, /#infos-alertes \.danger\s*\{[^}]*margin-bottom:\s*0/);
+  assert.match(html, /\.infos-titre\s*\{[^}]*margin-bottom:\s*0/);
+  assert.match(html, /#comparaison-routages\s*\{[^}]*line-height:\s*16px[^}]*margin:\s*0/);
+  assert.match(html, /#actions-texte\s*\{[^}]*line-height:\s*16px/);
+  assert.match(html, /#actions-texte div\s*\{\s*margin:\s*0;\s*\}/);
+});
+
 test("construit des URLs distinctes pour les routes classique et évitement", () => {
   const fabriquerUrls = new Function("BASE", "modeRoute", `
     ${extraireFonction("urlGpx")}

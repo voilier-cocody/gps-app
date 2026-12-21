@@ -154,12 +154,40 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
       const BASE = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/";
-      // Trois routages calculés par le workflow meteo.yml, un par modèle météo.
-      const MODELES = [
+      const MODELES_TOUS = [
         { id: "gfs_seamless", label: "GFS" },
         { id: "icon_seamless", label: "ICON" },
         { id: "ecmwf_ifs025", label: "ECMWF" },
       ];
+      let MODELES = MODELES_TOUS.slice();
+      let sourceMeteo = null;
+      const URL_METEO = BASE + "meteo.json";
+      function estSourceNoaa(source) {
+        return typeof source === "string" && source.startsWith("NOAA NOMADS");
+      }
+      function modelesDisponibles(data) {
+        const ids = data && Array.isArray(data.modeles_disponibles) ? data.modeles_disponibles : null;
+        return ids ? MODELES_TOUS.filter((m) => ids.includes(m.id)) : MODELES_TOUS.slice();
+      }
+      function appliquerModelesDisponibles(data) {
+        sourceMeteo = data && typeof data.source === "string" ? data.source : null;
+        MODELES = modelesDisponibles(data);
+        if (MODELES.length > 0 && !MODELES.some((m) => m.id === modeleCourant)) modeleCourant = MODELES[0].id;
+        document.querySelectorAll('#selRoutage input[name="modele"]').forEach((r) => {
+          const disponible = MODELES.some((m) => m.id === r.value);
+          r.disabled = !disponible;
+          r.checked = disponible && r.value === modeleCourant;
+          r.parentElement.classList.toggle("hidden", !disponible);
+        });
+      }
+      async function chargerSourceMeteo() {
+        try {
+          const r = await fetchSansCache(URL_METEO);
+          if (r.ok) appliquerModelesDisponibles(await r.json());
+        } catch (e) {
+          console.warn("meteo.json illisible, conservation des modèles précédents :", e.message);
+        }
+      }
       let modeleCourant = "gfs_seamless";
       let modeRoute = "classique";
       let comparaisonRoutes = true;
@@ -571,13 +599,28 @@
       // sinon repli Open-Meteo sur la bbox de la route + 1° de marge (voir ci-dessous).
       function grilleVentCompatible(data, runIdGpx, tempsGpx, maintenant = Date.now()) {
         if (!data || typeof data.updatedAt !== "string") return false;
-        const updatedMs = Date.parse(data.updatedAt);
-        if (!Number.isFinite(updatedMs)) return false;
         if (runIdGpx || data.runId) {
           if (!runIdGpx || !data.runId || runIdGpx !== data.runId) return false;
         }
         const referenceMs = tempsGpx ? Date.parse(tempsGpx) : maintenant;
         if (!Number.isFinite(referenceMs)) return false;
+        if (estSourceNoaa(data.source)) {
+          if (typeof data.cycle_debut !== "string" || !Array.isArray(data.times)) return false;
+          const cycleMs = Date.parse(data.cycle_debut);
+          const timesMs = data.times.map((t) => {
+            const s = String(t);
+            return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s) ? s : s + "Z");
+          });
+          const couvreMaintenant = timesMs.length >= 2 && timesMs.every(Number.isFinite) &&
+            timesMs[0] <= maintenant && timesMs[timesMs.length - 1] >= maintenant;
+          const ageReference = referenceMs - cycleMs;
+          const ageMaintenant = maintenant - cycleMs;
+          const ageMax = 12 * 3600000;
+          return couvreMaintenant && Number.isFinite(cycleMs) && ageReference >= -300000 && ageReference <= ageMax &&
+            ageMaintenant >= -300000 && ageMaintenant <= ageMax;
+        }
+        const updatedMs = Date.parse(data.updatedAt);
+        if (!Number.isFinite(updatedMs)) return false;
         const ageReference = referenceMs - updatedMs;
         const ageMaintenant = maintenant - updatedMs;
         const ageReferenceMax = 6 * 3600000;
@@ -595,12 +638,14 @@
 
       async function chargerSeriesVent(latC, lonC, modele) {
         const modeleActif = modele || modeleCourant;
+        let noaa = estSourceNoaa(sourceMeteo);
         // 1) Priorité : vent-<modele>.json généré par le workflow (mêmes prévisions que le routage).
         //    On l'ignore s'il est centré à plus de 1° de la route demandée (vieux routage).
         try {
           const r = await fetchSansCache(urlVentJson(modeleActif));
           if (r.ok) {
             const data = await r.json();
+            if (estSourceNoaa(data && data.source)) noaa = true;
             const b = data && data.bbox ? data.bbox : null;
             // Le fichier est accepté si sa bbox couvre la route affichée (marge 0,5°) :
             // un vieux fichier d'une autre route est ainsi rejeté, même si les centres
@@ -631,7 +676,11 @@
             }
           }
         } catch (e) {
-          console.warn("vent-<modele>.json illisible, repli sur Open-Meteo direct :", e.message);
+          console.warn("vent-<modele>.json illisible :", e.message);
+        }
+        if (noaa) {
+          logAction("Grille vent NOAA indisponible ou incompatible : aucun repli Open-Meteo.", false);
+          return false;
         }
         // 2) Repli : calcul direct Open-Meteo sur la bbox de la route + 1° de marge
         //    (même règle que vent.json côté serveur), arrondie à 0,5°. Une requête
@@ -1090,9 +1139,16 @@
 
       async function charger() {
         const generation = ++generationChargement;
+        let gpxText;
+        await chargerSourceMeteo();
+        if (generation !== generationChargement) return;
+        if (MODELES.length === 0) {
+          effacerRoutes();
+          logAction("Aucun modèle météo disponible dans meteo.json.", false);
+          return;
+        }
         const modeDemande = modeRoute;
         const modeleDemande = modeleCourant;
-        let gpxText;
         const c0 = cfg();
         if (c0.token) {
           try {
@@ -1488,7 +1544,7 @@
         if (!c.token) return logAction("Token absent : configure-le d'abord sur index.html", false);
         const btn = $("btnUpdate");
         btn.disabled = true;
-        logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ") — calcul des 3 routages (GFS, ICON, ECMWF)…", true);
+        logAction("Déclenchement de " + FICHIER_WORKFLOW + " sur " + c.repo + " (" + c.branch + ") — calcul " + MODELES.map((m) => m.label).join(", ") + "…", true);
         try {
           const r = await gh(c, `/repos/${c.repo}/actions/workflows/${FICHIER_WORKFLOW}/dispatches`, {
             method: "POST",

@@ -1469,7 +1469,7 @@
         span.textContent = msg;
         ligne.appendChild(span);
         el.appendChild(ligne);
-        while (el.children.length > 10) el.removeChild(el.firstChild);
+        while (el.children.length > 4) el.removeChild(el.firstChild);
         panneau.classList.remove("hidden");
         panneau.scrollTop = panneau.scrollHeight;
       }

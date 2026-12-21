@@ -166,6 +166,39 @@ test("compare les ETA et affiche explicitement un évitement inactif sans repli"
   assert.match(html, /if \(!erreurRoute && \(routeComplete === "0"/);
 });
 
+test("limite le panneau Alertes aux quatre messages les plus récents", () => {
+  const actions = {
+    children: [],
+    get firstChild() { return this.children[0]; },
+    appendChild(ligne) { this.children.push(ligne); },
+    removeChild(ligne) { this.children.splice(this.children.indexOf(ligne), 1); },
+  };
+  const panneau = {
+    classList: { remove: () => {} },
+    scrollTop: 0,
+    scrollHeight: 42,
+  };
+  const document = {
+    createElement: () => ({
+      children: [],
+      appendChild(enfant) { this.children.push(enfant); },
+    }),
+  };
+  const logAction = new Function("$", "document", `
+    ${extraireFonction("logAction")}
+    return logAction;
+  `)((id) => id === "actions-texte" ? actions : panneau, document);
+
+  for (let i = 1; i <= 6; i += 1) logAction(`message ${i}`, true);
+
+  assert.equal(actions.children.length, 4);
+  assert.deepEqual(
+    actions.children.map((ligne) => ligne.children[0].textContent),
+    ["message 3", "message 4", "message 5", "message 6"]
+  );
+  assert.equal(panneau.scrollTop, panneau.scrollHeight);
+});
+
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
   for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/\bsrc\s*=/.test(match[1])) {

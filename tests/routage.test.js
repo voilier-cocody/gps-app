@@ -199,6 +199,20 @@ test("limite le panneau Alertes aux quatre messages les plus récents", () => {
   assert.equal(panneau.scrollTop, panneau.scrollHeight);
 });
 
+test("distingue les temps d’attente de la navigation à la voile et au moteur", () => {
+  const modePoint = new Function("VITESSE_MOTEUR_ND", `
+    ${extraireFonction("estMoteur")}
+    ${extraireFonction("modePoint")}
+    return modePoint;
+  `)(5);
+
+  assert.equal(modePoint({ attente: "1", moteur: "0", vitesse: "0" }), "⏸ Attente");
+  assert.equal(modePoint({ attente: null, moteur: "1", vitesse: "5" }), "🚤 Moteur");
+  assert.equal(modePoint({ attente: null, moteur: "0", vitesse: "6" }), "⛵ Voile");
+  assert.match(html, /attente: lireExtension\(pt, "attente"\)/);
+  assert.match(html, /lig\("Mode", modePoint\(p\)\)/);
+});
+
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
   for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/\bsrc\s*=/.test(match[1])) {

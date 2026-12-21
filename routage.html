@@ -219,6 +219,11 @@
         return p.vitesse != null && Math.abs(parseFloat(p.vitesse) - VITESSE_MOTEUR_ND) < 0.01;
       }
 
+      function modePoint(p) {
+        if (p.attente === true || p.attente === "1" || p.attente === "true") return "⏸ Attente";
+        return estMoteur(p) ? "🚤 Moteur" : "⛵ Voile";
+      }
+
       // Rose des vents à 16 points : 327° -> "NNO", 62° -> "ENE", etc.
       function roseDesVents(deg) {
         if (deg == null || isNaN(deg)) return "";
@@ -496,7 +501,7 @@
           lig("Heure", p.time ? fmtHeure(p.time) : "—") +
           lig("Cap", p.cap != null ? p.cap + "°" : "—") +
           lig("Vitesse", p.vitesse != null ? p.vitesse + " nd" : "—") +
-          lig("Mode", estMoteur(p) ? "🚤 Moteur" : "⛵ Voile") +
+          lig("Mode", modePoint(p)) +
           lig("Vent", ventTxt) +
           (vaTxt ? lig("Vent app.", vaTxt) : "") +
           (p.rafales != null ? lig("Rafales", txtSeuil("rafales", parseFloat(p.rafales), p.rafales + " nd")) : "") +
@@ -1301,6 +1306,7 @@
             rafales: lireExtension(pt, "rafales_nd"),
             vitesse: lireExtension(pt, "vitesse_nd"),
             moteur: lireExtension(pt, "moteur"),
+            attente: lireExtension(pt, "attente"),
             vagues: lireExtension(pt, "vagues_m"),
             dirVagues: lireExtension(pt, "dir_vagues_deg"),
             houle: lireExtension(pt, "houle_m"),

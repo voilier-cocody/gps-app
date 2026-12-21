@@ -37,7 +37,7 @@ test("utilise le mode moteur explicite avant l’ancien repli basé sur la vites
 });
 
 test("accepte uniquement une grille compatible avec le GPX affiché", () => {
-  const compatible = new Function(`${extraireFonction("grilleVentCompatible")}\nreturn grilleVentCompatible;`)();
+  const compatible = new Function(`${extraireFonction("estSourceNoaa")}\n${extraireFonction("grilleVentCompatible")}\nreturn grilleVentCompatible;`)();
   const now = Date.parse("2026-01-01T12:00:00Z");
   const tempsGpx = new Date(now).toISOString();
   const data = { updatedAt: tempsGpx, runId: "run-1" };
@@ -50,6 +50,70 @@ test("accepte uniquement une grille compatible avec le GPX affiché", () => {
   assert.equal(compatible({ ...data, updatedAt: new Date(now - 2 * 3600000).toISOString() }, "run-1", tempsGpx, now), true);
   assert.equal(compatible({ ...data, updatedAt: new Date(now - 7 * 3600000).toISOString() }, "run-1", tempsGpx, now), false);
   assert.match(html, /lireExtension\(meta, "donnees_run_id"\)\s*\|\|\s*lireExtension\(meta, "run_id"\)/);
+});
+
+test("filtre les modèles publiables et masque les anciens modèles NOAA", () => {
+  const modeles = [
+    { id: "gfs_seamless", label: "GFS" },
+    { id: "icon_seamless", label: "ICON" },
+    { id: "ecmwf_ifs025", label: "ECMWF" },
+  ];
+  const filtrer = new Function("MODELES_TOUS", `${extraireFonction("modelesDisponibles")}\nreturn modelesDisponibles;`)(modeles);
+  assert.deepEqual(filtrer({ modeles_disponibles: ["gfs_seamless"] }).map((m) => m.id), ["gfs_seamless"]);
+  assert.equal(filtrer({}).length, 3);
+  assert.equal(filtrer({ modeles_disponibles: [] }).length, 0);
+
+  const radios = modeles.map((m) => ({
+    value: m.id,
+    disabled: false,
+    checked: false,
+    hidden: null,
+    parentElement: {
+      classList: {
+        toggle: (name, force) => { radios.find((r) => r.value === m.id).hidden = force; },
+      },
+    },
+  }));
+  const contexte = new Function("MODELES_TOUS", "document", `
+    let MODELES = MODELES_TOUS.slice();
+    let sourceMeteo = null;
+    let modeleCourant = "icon_seamless";
+    ${extraireFonction("modelesDisponibles")}
+    ${extraireFonction("appliquerModelesDisponibles")}
+    return {
+      appliquer: appliquerModelesDisponibles,
+      get MODELES() { return MODELES; },
+      get modeleCourant() { return modeleCourant; },
+      get sourceMeteo() { return sourceMeteo; },
+    };
+  `)(modeles, { querySelectorAll: () => radios });
+  contexte.appliquer({ source: "NOAA NOMADS GFS + GFS-Wave", modeles_disponibles: ["gfs_seamless"] });
+  assert.equal(contexte.modeleCourant, "gfs_seamless");
+  assert.equal(contexte.sourceMeteo, "NOAA NOMADS GFS + GFS-Wave");
+  assert.equal(radios[0].checked, true);
+  assert.equal(radios[0].disabled, false);
+  assert.equal(radios[1].disabled, true);
+  assert.equal(radios[1].hidden, true);
+  assert.equal(radios[2].hidden, true);
+});
+
+test("accepte une grille NOAA selon son cycle et refuse son expiration après 12 h", () => {
+  const compatible = new Function(`${extraireFonction("estSourceNoaa")}\n${extraireFonction("grilleVentCompatible")}\nreturn grilleVentCompatible;`)();
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  const data = {
+    updatedAt: new Date(now - 7 * 3600000).toISOString(),
+    runId: "run-1",
+    source: "NOAA NOMADS GFS",
+    cycle_debut: new Date(now - 7 * 3600000).toISOString(),
+    times: [now - 3600000, now + 3600000].map((ms) => new Date(ms).toISOString().slice(0, 16)),
+  };
+  const tempsGpx = new Date(now).toISOString();
+  assert.equal(compatible(data, "run-1", tempsGpx, now), true);
+  assert.equal(compatible({ ...data, cycle_debut: undefined }, "run-1", tempsGpx, now), false);
+  assert.equal(compatible({ ...data, times: [data.times[1], data.times[1]] }, "run-1", tempsGpx, now), false);
+  assert.equal(compatible(data, "run-1", tempsGpx, now + 6 * 3600000), false);
+  assert.equal(compatible(data, "run-2", tempsGpx, now), false);
+  assert.equal(compatible({ ...data, source: "Open-Meteo" }, "run-1", tempsGpx, now), false);
 });
 
 test("place Update et Retour sous Menu sans déplacer Settings sur petit écran", () => {

@@ -16,6 +16,41 @@ function extraireFonction(nom) {
   return html.slice(debut, Math.min(...fins));
 }
 
+function creerPolling({ tempsInitial = null, reponses }) {
+  let callback = null;
+  let index = 0;
+  let chargements = 0;
+  const cleared = [];
+  const logs = [];
+  const setInterval = (fn, ms) => {
+    callback = fn;
+    assert.equal(ms, 30000);
+    return 17;
+  };
+  const clearInterval = (id) => cleared.push(id);
+  const fetchSansCache = async () => {
+    const reponse = reponses[Math.min(index++, reponses.length - 1)];
+    if (reponse instanceof Error) throw reponse;
+    return { ok: reponse.ok, text: async () => reponse.texte };
+  };
+  const api = new Function(
+    "tempsInitial", "setInterval", "clearInterval", "fetchSansCache", "urlGpx", "modeleCourant", "charger", "logAction",
+    `let pollEnCours = null;
+     let dernierTempsGpx = tempsInitial;
+     ${extraireFonction("lancerPolling")}
+     return { lancerPolling, getPoll: () => pollEnCours };`
+  )(tempsInitial, setInterval, clearInterval, fetchSansCache, () => "route.gpx", "gfs_seamless",
+    async () => { chargements++; }, (message, ok) => logs.push({ message, ok }));
+  api.lancerPolling();
+  return {
+    executer: () => callback(),
+    get chargements() { return chargements; },
+    get cleared() { return cleared; },
+    get logs() { return logs; },
+    get poll() { return api.getPoll(); },
+  };
+}
+
 test("construit une requête Open-Meteo avec des coordonnées appariées et le modèle choisi", () => {
   const fabriquerUrl = new Function(`${extraireFonction("construireUrlOpenMeteo")}\nreturn construireUrlOpenMeteo;`)();
   const url = new URL(fabriquerUrl(43.5, [5.5, 6], "icon_seamless"));
@@ -246,6 +281,47 @@ test("distingue les temps d’attente de la navigation à la voile et au moteur"
   assert.equal(modePoint({ attente: null, moteur: "0", vitesse: "6" }), "⛵ Voile");
   assert.match(html, /attente: lireExtension\(pt, "attente"\)/);
   assert.match(html, /lig\("Mode", modePoint\(p\)\)/);
+});
+
+test("détecte le premier routage disponible après Update sans GPX initial", async () => {
+  const polling = creerPolling({ reponses: [
+    { ok: true, texte: "<metadata><time>2026-12-22T12:00:00Z</time></metadata>" },
+  ] });
+
+  await polling.executer();
+
+  assert.equal(polling.chargements, 1);
+  assert.deepEqual(polling.cleared, [17]);
+  assert.equal(polling.poll, null);
+  assert.match(polling.logs[0].message, /Nouveau routage détecté/);
+});
+
+test("ne recharge que lorsque l’horodatage du routage change", async () => {
+  const ancien = "<metadata><time>2026-12-22T11:00:00Z</time></metadata>";
+  const nouveau = "<metadata><time>2026-12-22T12:00:00Z</time></metadata>";
+  const polling = creerPolling({
+    tempsInitial: "2026-12-22T11:00:00Z",
+    reponses: [{ ok: true, texte: ancien }, { ok: true, texte: ancien }, { ok: true, texte: nouveau }],
+  });
+
+  await polling.executer();
+  await polling.executer();
+  assert.equal(polling.chargements, 0);
+  assert.equal(polling.poll, 17);
+
+  await polling.executer();
+  assert.equal(polling.chargements, 1);
+  assert.equal(polling.poll, null);
+});
+
+test("ne recharge pas tant que le routage est indisponible", async () => {
+  const polling = creerPolling({ reponses: [{ ok: false, texte: "" }] });
+
+  await polling.executer();
+
+  assert.equal(polling.chargements, 0);
+  assert.equal(polling.poll, 17);
+  assert.match(polling.logs[0].message, /Attente du nouveau routage/);
 });
 
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {

@@ -1110,7 +1110,8 @@
         const eta = r.eta ? r.eta.replace("T", " ").slice(0, 16) + " UTC" : "ETA inconnue";
         const duree = typeof r.duree_h === "number" ? r.duree_h + " h" : "durée inconnue";
         const dangers = Array.isArray(r.dangersRoute) ? r.dangersRoute.length : 0;
-        return label + " : " + eta + " · " + duree + " · " + dangers + " danger(s) rouge(s)";
+        const reutilisation = r.reutilise_routage_classique === true ? " · route classique réutilisée (déjà sûre)" : "";
+        return label + " : " + eta + " · " + duree + " · " + dangers + " danger(s) rouge(s)" + reutilisation;
       }
 
       function afficherSyntheseComparaison(classique, evitement) {

@@ -179,6 +179,20 @@ test("compare les ETA et affiche explicitement un évitement inactif sans repli"
   assert.match(html, /if \(!erreurRoute && \(routeComplete === "0"/);
 });
 
+test("signale explicitement un évitement qui réutilise la route classique", () => {
+  const resume = new Function(`${extraireFonction("resumeRouteJson")}\nreturn resumeRouteJson;`)();
+  const texte = resume({
+    active: true,
+    eta: "2026-12-23T18:35:18.638Z",
+    duree_h: 31,
+    dangersRoute: [],
+    reutilise_routage_classique: true,
+  }, "Évitement");
+
+  assert.match(texte, /Évitement : 2026-12-23 18:35 UTC · 31 h · 0 danger\(s\) rouge\(s\) · route classique réutilisée \(déjà sûre\)/);
+  assert.doesNotMatch(resume({ active: true, eta: null, duree_h: 31, dangersRoute: [] }, "Évitement"), /réutilisée/);
+});
+
 test("limite le panneau Alertes aux quatre messages les plus récents", () => {
   const actions = {
     children: [],

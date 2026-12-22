@@ -116,15 +116,16 @@ test("accepte une grille NOAA selon son cycle et refuse son expiration après 12
   assert.equal(compatible({ ...data, source: "Open-Meteo" }, "run-1", tempsGpx, now), false);
 });
 
-test("place les contrôles et accroche Settings en haut à gauche sans marge", () => {
+test("aligne Settings sur les marges du panneau Alertes", () => {
   const menu = html.match(/#panneau-menu\s*\{([^}]*)\}/);
   assert.ok(menu, "Panneau Settings introuvable");
-  assert.match(menu[1], /top:\s*0/);
-  assert.match(menu[1], /left:\s*0/);
+  assert.match(menu[1], /top:\s*12px/);
+  assert.match(menu[1], /left:\s*12px/);
   assert.match(menu[1], /right:\s*auto/);
   assert.match(menu[1], /margin:\s*0/);
   assert.match(menu[1], /width:\s*min\(calc\(86vw - 70px\), 250px\)/);
   assert.doesNotMatch(menu[1], /top:\s*80px|right:\s*12px/);
+  assert.match(html, /#panneau-infos\s*\{[^}]*top:\s*12px; left:\s*12px/);
   assert.match(html, /#panneau-infos\s*\{[^}]*max-width:\s*min\(72vw, 250px\)/);
   const media = html.match(/@media \(max-width: 600px\) \{([\s\S]*?)\n      \}/);
   assert.ok(media, "Media query petit écran absente");

@@ -6,8 +6,11 @@ const path = require("node:path");
 const html = fs.readFileSync(path.join(__dirname, "../routage.html"), "utf8");
 
 function extraireFonction(nom) {
-  const debut = html.indexOf(`function ${nom}(`);
-  assert.notEqual(debut, -1, `Fonction ${nom} introuvable`);
+  const debutFunction = html.indexOf(`function ${nom}(`);
+  assert.notEqual(debutFunction, -1, `Fonction ${nom} introuvable`);
+  const debut = html.slice(debutFunction - 6, debutFunction) === "async "
+    ? debutFunction - 6
+    : debutFunction;
   const fins = [
     html.indexOf("\n      function ", debut + 1),
     html.indexOf("\n      async function ", debut + 1),
@@ -49,6 +52,35 @@ function creerPolling({ tempsInitial = null, reponses }) {
     get logs() { return logs; },
     get poll() { return api.getPoll(); },
   };
+}
+
+function creerBasculeAutomate(ecrireAutomate, { actifInitial = true, chargeInitiale = true, token = "pat" } = {}) {
+  const caseAutomate = { checked: actifInitial, disabled: false };
+  const classes = new Set();
+  const statut = {
+    textContent: "",
+    classList: {
+      add: (nom) => classes.add(nom),
+      remove: (nom) => classes.delete(nom),
+    },
+  };
+  const logs = [];
+  const basculer = new Function(
+    "$", "cfg", "ecrireAutomate", "logAction", "actifInitial", "chargeInitiale",
+    `let automateExistant = true;
+     let automateActif = actifInitial;
+     let automateCharge = chargeInitiale;
+     ${extraireFonction("basculerAutomate")}
+     return basculerAutomate;`
+  )(
+    (id) => id === "automateActif" ? caseAutomate : statut,
+    () => ({ token, repo: "owner/repo" }),
+    ecrireAutomate,
+    (message, ok) => logs.push({ message, ok }),
+    actifInitial,
+    chargeInitiale
+  );
+  return { basculer, caseAutomate, statut, logs, classes };
 }
 
 test("construit une requête Open-Meteo avec des coordonnées appariées et le modèle choisi", () => {
@@ -346,6 +378,106 @@ test("ne répète l’alerte position périmée qu’une fois par épisode", () 
   contexte.signaler("1", "500");
   contexte.signaler("1", "501");
   assert.equal(messages.length, 2);
+});
+
+test("lit AUTOMATE_METEO avec activation par défaut et valeurs false ou true", async () => {
+  const reponses = [
+    { status: 404, ok: false },
+    { status: 200, ok: true, json: async () => ({ value: "false" }) },
+    { status: 200, ok: true, json: async () => ({ value: "true" }) },
+    { status: 200, ok: true, json: async () => ({ value: "FALSE" }) },
+    { status: 500, ok: false },
+  ];
+  const appels = [];
+  const gh = async (c, path) => {
+    appels.push({ c, path });
+    return reponses.shift();
+  };
+  const lire = new Function(
+    "gh", "VARIABLE_AUTOMATE",
+    `${extraireFonction("lireAutomate")}\nreturn lireAutomate;`
+  )(gh, "AUTOMATE_METEO");
+  const c = { repo: "owner/repo" };
+
+  assert.deepEqual(await lire(c), { existe: false, actif: true });
+  assert.deepEqual(await lire(c), { existe: true, actif: false });
+  assert.deepEqual(await lire(c), { existe: true, actif: true });
+  assert.deepEqual(await lire(c), { existe: true, actif: true });
+  await assert.rejects(() => lire(c), /lecture automate 500/);
+  assert.ok(appels.every((appel) => appel.path === "/repos/owner/repo/actions/variables/AUTOMATE_METEO"));
+});
+
+test("crée la variable absente avec 201 puis la met à jour avec PATCH et 204", async () => {
+  const appels = [];
+  const gh = async (c, path, opts) => {
+    appels.push({ path, opts });
+    return { status: opts.method === "POST" ? 201 : 204 };
+  };
+  const ecrire = new Function(
+    "gh", "VARIABLE_AUTOMATE",
+    `${extraireFonction("ecrireAutomate")}\nreturn ecrireAutomate;`
+  )(gh, "AUTOMATE_METEO");
+  const c = { repo: "owner/repo" };
+
+  await ecrire(c, false, false);
+  await ecrire(c, true, true);
+
+  assert.equal(appels[0].path, "/repos/owner/repo/actions/variables");
+  assert.equal(appels[0].opts.method, "POST");
+  assert.deepEqual(JSON.parse(appels[0].opts.body), { name: "AUTOMATE_METEO", value: "false" });
+  assert.equal(appels[1].path, "/repos/owner/repo/actions/variables/AUTOMATE_METEO");
+  assert.equal(appels[1].opts.method, "PATCH");
+  assert.deepEqual(JSON.parse(appels[1].opts.body), { value: "true" });
+});
+
+test("refuse une écriture de la variable avec un statut inattendu", async () => {
+  const ecrire = new Function(
+    "gh", "VARIABLE_AUTOMATE",
+    `${extraireFonction("ecrireAutomate")}\nreturn ecrireAutomate;`
+  )(async () => ({ status: 200 }), "AUTOMATE_METEO");
+
+  await assert.rejects(
+    () => ecrire({ repo: "owner/repo" }, true, true),
+    /écriture automate 200/
+  );
+});
+
+test("désactive la case pendant l’écriture et confirme que Update manuel reste possible", async () => {
+  let terminer;
+  const contexte = creerBasculeAutomate(() => new Promise((resolve) => { terminer = resolve; }));
+  contexte.caseAutomate.checked = false;
+
+  const promotion = contexte.basculer();
+  assert.equal(contexte.caseAutomate.disabled, true);
+  terminer();
+  await promotion;
+
+  assert.equal(contexte.caseAutomate.checked, false);
+  assert.equal(contexte.caseAutomate.disabled, false);
+  assert.equal(contexte.statut.textContent, "Planification coupée — Update manuel possible");
+  assert.match(contexte.logs[0].message, /Update manuel reste possible/);
+  assert.equal(contexte.logs[0].ok, true);
+});
+
+test("restaure la valeur précédente de la case si l’écriture échoue", async () => {
+  const contexte = creerBasculeAutomate(async () => { throw new Error("refus"); });
+  contexte.caseAutomate.checked = false;
+
+  await contexte.basculer();
+
+  assert.equal(contexte.caseAutomate.checked, true);
+  assert.equal(contexte.caseAutomate.disabled, false);
+  assert.match(contexte.statut.textContent, /Échec de modification/);
+  assert.equal(contexte.classes.has("erreur"), true);
+  assert.equal(contexte.logs[0].ok, false);
+});
+
+test("charge l’automate une fois sans conditionner le bouton Update manuel", () => {
+  assert.equal((html.match(/chargerAutomate\(\);/g) || []).length, 1);
+  assert.match(html, /\$\("automateActif"\)\.addEventListener\("change", basculerAutomate\)/);
+  assert.match(html, /id="automateActif" disabled/);
+  assert.match(html, /PAT requis pour gérer l’automate/);
+  assert.doesNotMatch(extraireFonction("relancerWorkflow"), /automateCharge|automateActif|AUTOMATE_METEO/);
 });
 
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {

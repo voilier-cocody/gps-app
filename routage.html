@@ -39,6 +39,14 @@
       #selTypeRoute { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 13px; }
       #selTypeRoute label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
       #selTypeRoute input { accent-color: #2563eb; }
+      #automate-reglage {
+        display: flex; flex-direction: column; gap: 4px;
+        padding-top: 10px; border-top: 1px solid #26324a; font-size: 13px;
+      }
+      #automate-reglage label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+      #automateActif { width: 18px; height: 18px; accent-color: #2563eb; }
+      #automateStatut { font-size: 11px; line-height: 16px; opacity: .8; }
+      #automateStatut.erreur { color: #f87171; opacity: 1; }
       #panneau-infos {
         position: absolute; top: 12px; left: 12px; z-index: 1001;
         max-width: min(72vw, 250px); max-height: 160px; overflow-y: auto;
@@ -143,6 +151,10 @@
           <label><input type="radio" name="typeRoute" value="classique" checked /> 🧭 Classique</label>
           <label><input type="radio" name="typeRoute" value="evitement" /> 🛟 Évitement</label>
           <label><input type="checkbox" id="comparerRoutes" checked /> ↔️ Comparer</label>
+        </div>
+        <div id="automate-reglage" title="La coupure concerne uniquement la planification ; Update manuel reste possible.">
+          <label><input type="checkbox" id="automateActif" disabled /> 🤖 Automate météo planifié</label>
+          <div id="automateStatut" role="status">Chargement de l’automate…</div>
         </div>
       </div>
       <div id="nav-points">
@@ -1468,6 +1480,10 @@
       const REPO_PAR_DEFAUT = "voilier-cocody/mes-traces-gpx";
       const FICHIER_DESTINATION = "destination.json";
       const FICHIER_WORKFLOW = "meteo.yml";
+      const VARIABLE_AUTOMATE = "AUTOMATE_METEO";
+      let automateExistant = false;
+      let automateActif = true;
+      let automateCharge = false;
 
       function cfg() {
         return {
@@ -1502,6 +1518,95 @@
             ...(opts.headers || {}),
           },
         });
+      }
+
+      async function lireAutomate(c) {
+        const r = await gh(c, `/repos/${c.repo}/actions/variables/${VARIABLE_AUTOMATE}`);
+        if (r.status === 404) return { existe: false, actif: true };
+        if (!r.ok) throw new Error("lecture automate " + r.status);
+        const data = await r.json();
+        return { existe: true, actif: data.value !== "false" };
+      }
+
+      async function ecrireAutomate(c, actif, existe) {
+        const r = await gh(c, existe
+          ? `/repos/${c.repo}/actions/variables/${VARIABLE_AUTOMATE}`
+          : `/repos/${c.repo}/actions/variables`, {
+          method: existe ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(existe
+            ? { value: String(actif) }
+            : { name: VARIABLE_AUTOMATE, value: String(actif) }),
+        });
+        const statutAttendu = existe ? 204 : 201;
+        if (r.status !== statutAttendu) throw new Error("écriture automate " + r.status);
+      }
+
+      async function chargerAutomate() {
+        const caseAutomate = $("automateActif");
+        const statut = $("automateStatut");
+        const c = cfg();
+        automateCharge = false;
+        caseAutomate.disabled = true;
+        if (!c.token) {
+          caseAutomate.checked = automateActif;
+          statut.textContent = "PAT requis pour gérer l’automate.";
+          statut.classList.add("erreur");
+          return;
+        }
+        statut.textContent = "Chargement de l’automate…";
+        statut.classList.remove("erreur");
+        try {
+          const etat = await lireAutomate(c);
+          automateExistant = etat.existe;
+          automateActif = etat.actif;
+          automateCharge = true;
+          caseAutomate.checked = automateActif;
+          statut.textContent = automateActif
+            ? "Planification active"
+            : "Planification coupée — Update manuel possible";
+        } catch (e) {
+          caseAutomate.checked = automateActif;
+          statut.textContent = "Automate illisible : " + e.message;
+          statut.classList.add("erreur");
+          logAction("Lecture automate : " + e.message, false);
+        } finally {
+          caseAutomate.disabled = !automateCharge;
+        }
+      }
+
+      async function basculerAutomate() {
+        const caseAutomate = $("automateActif");
+        const statut = $("automateStatut");
+        const c = cfg();
+        const actif = caseAutomate.checked;
+        if (!c.token || !automateCharge) {
+          caseAutomate.checked = automateActif;
+          statut.textContent = c.token ? "Automate indisponible." : "PAT requis pour gérer l’automate.";
+          statut.classList.add("erreur");
+          return;
+        }
+        caseAutomate.disabled = true;
+        statut.textContent = "Enregistrement de l’automate…";
+        statut.classList.remove("erreur");
+        try {
+          await ecrireAutomate(c, actif, automateExistant);
+          automateExistant = true;
+          automateActif = actif;
+          statut.textContent = automateActif
+            ? "Planification active"
+            : "Planification coupée — Update manuel possible";
+          logAction(automateActif
+            ? "✓ Automate météo planifié activé."
+            : "✓ Automate météo planifié coupé — Update manuel reste possible.", true);
+        } catch (e) {
+          caseAutomate.checked = automateActif;
+          statut.textContent = "Échec de modification — " + e.message;
+          statut.classList.add("erreur");
+          logAction("Modification automate : " + e.message, false);
+        } finally {
+          caseAutomate.disabled = !automateCharge;
+        }
       }
 
       function decodeBase64(b64) {
@@ -1694,6 +1799,8 @@
         comparaisonRoutes = e.target.checked;
         charger().catch((e) => logAction("Erreur de chargement : " + e.message, false));
       });
+      $("automateActif").addEventListener("change", basculerAutomate);
+      chargerAutomate();
       chargerDestination();
 
       charger();

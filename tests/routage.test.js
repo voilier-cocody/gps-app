@@ -324,6 +324,30 @@ test("ne recharge pas tant que le routage est indisponible", async () => {
   assert.match(polling.logs[0].message, /Attente du nouveau routage/);
 });
 
+test("ne répète l’alerte position périmée qu’une fois par épisode", () => {
+  const messages = [];
+  const contexte = new Function("logAction", `
+    let positionPerimeeSignalee = false;
+    ${extraireFonction("signalerPositionPerimee")}
+    return {
+      signaler: signalerPositionPerimee,
+      get signalee() { return positionPerimeeSignalee; },
+    };
+  `)((message) => messages.push(message));
+
+  contexte.signaler("1", "420");
+  contexte.signaler("1", "421");
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /Position de départ périmée/);
+  assert.equal(contexte.signalee, true);
+
+  contexte.signaler("0", null);
+  assert.equal(contexte.signalee, false);
+  contexte.signaler("1", "500");
+  contexte.signaler("1", "501");
+  assert.equal(messages.length, 2);
+});
+
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
   for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/\bsrc\s*=/.test(match[1])) {

@@ -441,6 +441,7 @@
       let dernierTempsGpx = null;
       let runIdGpx = null;
       let pollEnCours = null;
+      let positionPerimeeSignalee = false;
       let marqueurs = [];
       let coqueMarker = null; // icône de coque affichée sur le point courant (navigation ‹ ›)
       // Coque vue de dessus : goutte d'eau pointant vers le haut (étrave en y=2),
@@ -1317,6 +1318,17 @@
         });
       }
 
+      function signalerPositionPerimee(positionPerimee, positionAgeMin) {
+        if (positionPerimee === "0") {
+          positionPerimeeSignalee = false;
+          return;
+        }
+        if (positionPerimee !== "1" || positionPerimeeSignalee) return;
+        const ageTexte = positionAgeMin !== null ? ` (âge : ${positionAgeMin} min)` : "";
+        logAction(`⚠️ Position de départ périmée${ageTexte} — route à confirmer avec une position récente.`, false);
+        positionPerimeeSignalee = true;
+      }
+
       function afficher(gpxText) {
         coucheRoutage.clearLayers();
         coucheComparaison.clearLayers();
@@ -1347,10 +1359,7 @@
         const positionPerimee = meta ? lireExtension(meta, "position_perimee") : null;
         const positionAgeMin = meta ? lireExtension(meta, "position_age_min") : null;
         if (erreurRoute) logAction("⚠️ " + erreurRoute, false);
-        if (positionPerimee === "1") {
-          const ageTexte = positionAgeMin !== null ? ` (âge : ${positionAgeMin} min)` : "";
-          logAction(`⚠️ Position de départ périmée${ageTexte} — route à confirmer avec une position récente.`, false);
-        }
+        signalerPositionPerimee(positionPerimee, positionAgeMin);
         const ageGpx = heureCalcul ? Date.now() - Date.parse(heureCalcul) : NaN;
         if (Number.isFinite(ageGpx) && ageGpx > 6 * 3600000) {
           logAction(`⚠️ Routage ancien — calcul du ${heureCalcul.replace("T", " ").slice(0, 16)} UTC.`, false);

@@ -152,7 +152,7 @@
           <label><input type="radio" name="typeRoute" value="evitement" /> 🛟 Évitement</label>
           <label><input type="checkbox" id="comparerRoutes" checked /> ↔️ Comparer</label>
         </div>
-        <div id="automate-reglage" title="La coupure concerne uniquement la planification ; Update manuel reste possible.">
+        <div id="automate-reglage" title="PAT fine-grained : Variables: Read and write requis. La coupure concerne uniquement la planification ; Update manuel reste possible.">
           <label><input type="checkbox" id="automateActif" disabled /> 🤖 Automate météo planifié</label>
           <div id="automateStatut" role="status">Chargement de l’automate…</div>
         </div>
@@ -1520,10 +1520,17 @@
         });
       }
 
+      function erreurAutomate(action, statut) {
+        const permission = statut === 403
+          ? " — PAT : accès au dépôt et permission « Variables: Read and write » requis"
+          : "";
+        return new Error(action + " " + statut + permission);
+      }
+
       async function lireAutomate(c) {
         const r = await gh(c, `/repos/${c.repo}/actions/variables/${VARIABLE_AUTOMATE}`);
         if (r.status === 404) return { existe: false, actif: true };
-        if (!r.ok) throw new Error("lecture automate " + r.status);
+        if (!r.ok) throw erreurAutomate("lecture automate", r.status);
         const data = await r.json();
         return { existe: true, actif: data.value !== "false" };
       }
@@ -1539,7 +1546,7 @@
             : { name: VARIABLE_AUTOMATE, value: String(actif) }),
         });
         const statutAttendu = existe ? 204 : 201;
-        if (r.status !== statutAttendu) throw new Error("écriture automate " + r.status);
+        if (r.status !== statutAttendu) throw erreurAutomate("écriture automate", r.status);
       }
 
       async function chargerAutomate() {

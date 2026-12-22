@@ -395,7 +395,7 @@ test("lit AUTOMATE_METEO avec activation par défaut et valeurs false ou true", 
   };
   const lire = new Function(
     "gh", "VARIABLE_AUTOMATE",
-    `${extraireFonction("lireAutomate")}\nreturn lireAutomate;`
+    `${extraireFonction("erreurAutomate")}\n${extraireFonction("lireAutomate")}\nreturn lireAutomate;`
   )(gh, "AUTOMATE_METEO");
   const c = { repo: "owner/repo" };
 
@@ -407,6 +407,22 @@ test("lit AUTOMATE_METEO avec activation par défaut et valeurs false ou true", 
   assert.ok(appels.every((appel) => appel.path === "/repos/owner/repo/actions/variables/AUTOMATE_METEO"));
 });
 
+test("explique les 403 de lecture et d’écriture avec la permission Variables requise", async () => {
+  const gh = async () => ({ status: 403, ok: false });
+  const lire = new Function(
+    "gh", "VARIABLE_AUTOMATE",
+    `${extraireFonction("erreurAutomate")}\n${extraireFonction("lireAutomate")}\nreturn lireAutomate;`
+  )(gh, "AUTOMATE_METEO");
+  const ecrire = new Function(
+    "gh", "VARIABLE_AUTOMATE",
+    `${extraireFonction("erreurAutomate")}\n${extraireFonction("ecrireAutomate")}\nreturn ecrireAutomate;`
+  )(gh, "AUTOMATE_METEO");
+  const c = { repo: "owner/repo" };
+
+  await assert.rejects(() => lire(c), /lecture automate 403.*accès au dépôt.*Variables: Read and write/);
+  await assert.rejects(() => ecrire(c, false, false), /écriture automate 403.*accès au dépôt.*Variables: Read and write/);
+});
+
 test("crée la variable absente avec 201 puis la met à jour avec PATCH et 204", async () => {
   const appels = [];
   const gh = async (c, path, opts) => {
@@ -415,7 +431,7 @@ test("crée la variable absente avec 201 puis la met à jour avec PATCH et 204",
   };
   const ecrire = new Function(
     "gh", "VARIABLE_AUTOMATE",
-    `${extraireFonction("ecrireAutomate")}\nreturn ecrireAutomate;`
+    `${extraireFonction("erreurAutomate")}\n${extraireFonction("ecrireAutomate")}\nreturn ecrireAutomate;`
   )(gh, "AUTOMATE_METEO");
   const c = { repo: "owner/repo" };
 
@@ -433,7 +449,7 @@ test("crée la variable absente avec 201 puis la met à jour avec PATCH et 204",
 test("refuse une écriture de la variable avec un statut inattendu", async () => {
   const ecrire = new Function(
     "gh", "VARIABLE_AUTOMATE",
-    `${extraireFonction("ecrireAutomate")}\nreturn ecrireAutomate;`
+    `${extraireFonction("erreurAutomate")}\n${extraireFonction("ecrireAutomate")}\nreturn ecrireAutomate;`
   )(async () => ({ status: 200 }), "AUTOMATE_METEO");
 
   await assert.rejects(

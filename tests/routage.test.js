@@ -116,8 +116,15 @@ test("accepte une grille NOAA selon son cycle et refuse son expiration après 12
   assert.equal(compatible({ ...data, source: "Open-Meteo" }, "run-1", tempsGpx, now), false);
 });
 
-test("place Update et Retour sous Menu sans déplacer Settings sur petit écran", () => {
-  assert.match(html, /#panneau-menu\s*\{[^}]*top:\s*80px/);
+test("place les contrôles et accroche Settings en haut à gauche sans marge", () => {
+  const menu = html.match(/#panneau-menu\s*\{([^}]*)\}/);
+  assert.ok(menu, "Panneau Settings introuvable");
+  assert.match(menu[1], /top:\s*0/);
+  assert.match(menu[1], /left:\s*0/);
+  assert.match(menu[1], /right:\s*auto/);
+  assert.match(menu[1], /margin:\s*0/);
+  assert.match(menu[1], /width:\s*min\(calc\(86vw - 70px\), 250px\)/);
+  assert.doesNotMatch(menu[1], /top:\s*80px|right:\s*12px/);
   assert.match(html, /#panneau-infos\s*\{[^}]*max-width:\s*min\(72vw, 250px\)/);
   const media = html.match(/@media \(max-width: 600px\) \{([\s\S]*?)\n      \}/);
   assert.ok(media, "Media query petit écran absente");
@@ -130,10 +137,10 @@ test("place Update et Retour sous Menu sans déplacer Settings sur petit écran"
   assert.match(css, /#panneau-infos\s*\{[^}]*max-width:\s*calc\(100vw - 134px\)/);
 });
 
-test("limite le panneau Alertes complet à quatre lignes visibles avec défilement", () => {
+test("limite le panneau Alertes complet à dix lignes visibles avec défilement", () => {
   const panneau = html.match(/#panneau-infos\s*\{([^}]*)\}/);
   assert.ok(panneau, "Panneau Alertes introuvable");
-  assert.match(panneau[1], /max-height:\s*64px/);
+  assert.match(panneau[1], /max-height:\s*160px/);
   assert.match(panneau[1], /line-height:\s*16px/);
   assert.match(panneau[1], /overflow-y:\s*auto/);
   assert.match(html, /#infos-alertes \.danger\s*\{[^}]*margin-bottom:\s*0/);

@@ -315,6 +315,99 @@ test("distingue les temps d’attente de la navigation à la voile et au moteur"
   assert.match(html, /lig\("Mode", modePoint\(p\)\)/);
 });
 
+test("utilise le mode du point de départ pour les segments moteur", () => {
+  const estSegmentMoteur = new Function("VITESSE_MOTEUR_ND", `
+    ${extraireFonction("estMoteur")}
+    ${extraireFonction("estSegmentMoteur")}
+    return estSegmentMoteur;
+  `)(5);
+  const voile = { moteur: "0", vitesse: "5" };
+  const moteur = { moteur: "1", vitesse: "4" };
+
+  assert.equal(estSegmentMoteur(voile, moteur), false);
+  assert.equal(estSegmentMoteur(moteur, voile), true);
+  assert.equal(estSegmentMoteur({ vitesse: "5" }, { vitesse: "4" }), true);
+  assert.equal(estSegmentMoteur({ vitesse: "4" }, { vitesse: "6" }), false);
+});
+
+test("regroupe les segments moteur contigus en sections", () => {
+  const sectionsMoteur = new Function("VITESSE_MOTEUR_ND", `
+    ${extraireFonction("estMoteur")}
+    ${extraireFonction("estSegmentMoteur")}
+    ${extraireFonction("sectionsMoteur")}
+    return sectionsMoteur;
+  `)(5);
+  const points = [
+    { lat: 43, lon: 5, moteur: "0" },
+    { lat: 43, lon: 5.1, moteur: "1" },
+    { lat: 43, lon: 5.2, moteur: "1" },
+    { lat: 43, lon: 5.3, moteur: "0" },
+    { lat: 43, lon: 5.4, moteur: "1" },
+    { lat: 43, lon: 5.5, moteur: "0" },
+  ];
+
+  assert.deepEqual(sectionsMoteur(points), [{ debut: 1, fin: 3 }, { debut: 4, fin: 5 }]);
+  assert.deepEqual(sectionsMoteur(points.map((p) => ({ ...p, moteur: "0" }))), []);
+});
+
+test("dessine une ligne pointillée et un repère par section moteur", () => {
+  const lignes = [];
+  const marqueurs = [];
+  const couche = {};
+  const L = {
+    polyline: (points, options) => {
+      const appel = { points, options, couche: null };
+      lignes.push(appel);
+      return { addTo: (c) => { appel.couche = c; } };
+    },
+    marker: (latlng, options) => {
+      const appel = { latlng, options, couche: null };
+      marqueurs.push(appel);
+      return { addTo: (c) => { appel.couche = c; } };
+    },
+    divIcon: (options) => options,
+  };
+  const ajouterIndicateursMoteur = new Function("L", "COULEUR_MOTEUR", "VITESSE_MOTEUR_ND", `
+    ${extraireFonction("estMoteur")}
+    ${extraireFonction("estSegmentMoteur")}
+    ${extraireFonction("sectionsMoteur")}
+    ${extraireFonction("ajouterIndicateursMoteur")}
+    return ajouterIndicateursMoteur;
+  `)(L, "#2563eb", 5);
+  const points = [
+    { lat: 43, lon: 5, moteur: "0" },
+    { lat: 43, lon: 5.1, moteur: "1" },
+    { lat: 43, lon: 5.2, moteur: "1" },
+    { lat: 43, lon: 5.3, moteur: "0" },
+    { lat: 43, lon: 5.4, moteur: "1" },
+    { lat: 43, lon: 5.5, moteur: "0" },
+  ];
+
+  ajouterIndicateursMoteur(points, couche);
+
+  assert.equal(lignes.length, 2);
+  assert.equal(marqueurs.length, 2);
+  assert.deepEqual(lignes[0].points, [[43, 5.1], [43, 5.2], [43, 5.3]]);
+  assert.equal(lignes[0].options.color, "#2563eb");
+  assert.equal(lignes[0].options.dashArray, "3 6");
+  assert.equal(lignes[0].options.pane, "moteur");
+  assert.equal(lignes[0].couche, couche);
+  assert.deepEqual(marqueurs.map((m) => m.latlng), [[43, 5.1], [43, 5.4]]);
+  assert.equal(marqueurs[0].options.icon.html, "🚤");
+  assert.equal(marqueurs[0].options.pane, "moteur");
+});
+
+test("affiche la légende et les indicateurs sur les routes active et comparée", () => {
+  assert.match(html, /id="legende-allures"/);
+  assert.match(html, /<span class="legende-voile">⛵ Voile<\/span>/);
+  assert.match(html, /<span class="legende-moteur">🚤 Moteur<\/span>/);
+  assert.match(html, /<span class="legende-alerte">⚠️ Alerte<\/span>/);
+  assert.match(html, /<span class="legende-danger">🔴 Danger<\/span>/);
+  assert.match(html, /ajouterIndicateursMoteur\(points, coucheRoutage\)/);
+  assert.match(html, /ajouterIndicateursMoteur\(points, coucheComparaison/);
+  assert.match(html, /paneMoteur\.style\.zIndex = 450/);
+});
+
 test("détecte le premier routage disponible après Update sans GPX initial", async () => {
   const polling = creerPolling({ reponses: [
     { ok: true, texte: "<metadata><time>2026-12-22T12:00:00Z</time></metadata>" },

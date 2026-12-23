@@ -496,6 +496,11 @@ test("charge l’automate une fois sans conditionner le bouton Update manuel", (
   assert.doesNotMatch(extraireFonction("relancerWorkflow"), /automateCharge|automateActif|AUTOMATE_METEO/);
 });
 
+test("centre le bateau sur le point courant sans décalage de 100 px", () => {
+  assert.match(html, /coqueMarker\.setLatLng\(m\.getLatLng\(\)\);\s*carte\.panTo\(m\.getLatLng\(\)\);/);
+  assert.doesNotMatch(html, /\.add\(\[0, 100\]\)/);
+});
+
 test("conserve une syntaxe JavaScript valide dans les scripts inline", () => {
   for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/\bsrc\s*=/.test(match[1])) {

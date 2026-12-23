@@ -39,6 +39,11 @@
       #selTypeRoute { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 13px; }
       #selTypeRoute label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
       #selTypeRoute input { accent-color: #2563eb; }
+      #legende-allures { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; line-height: 14px; }
+      #legende-allures .legende-voile { color: #4ade80; }
+      #legende-allures .legende-moteur { color: #60a5fa; }
+      #legende-allures .legende-alerte { color: #f1c40f; }
+      #legende-allures .legende-danger { color: #f87171; }
       #automate-reglage {
         display: flex; flex-direction: column; gap: 4px;
         padding-top: 10px; border-top: 1px solid #26324a; font-size: 13px;
@@ -109,6 +114,11 @@
         text-align: center; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
       }
       .barbule-vent { background: none; border: none; pointer-events: none; }
+      .indicateur-moteur {
+        background: rgba(11, 18, 32, .88); border: 1px solid #60a5fa; border-radius: 50%;
+        box-shadow: 0 1px 4px rgba(0,0,0,.6); font-size: 14px; line-height: 22px;
+        text-align: center; pointer-events: none;
+      }
       @media (max-width: 600px) {
         #menu-haut { flex-direction: column; align-items: flex-end; }
         #btnMenu { order: 0; }
@@ -151,6 +161,12 @@
           <label><input type="radio" name="typeRoute" value="classique" checked /> 🧭 Classique</label>
           <label><input type="radio" name="typeRoute" value="evitement" /> 🛟 Évitement</label>
           <label><input type="checkbox" id="comparerRoutes" checked /> ↔️ Comparer</label>
+        </div>
+        <div id="legende-allures" aria-label="Légende des allures et des alertes">
+          <span class="legende-voile">⛵ Voile</span>
+          <span class="legende-moteur">🚤 Moteur</span>
+          <span class="legende-alerte">⚠️ Alerte</span>
+          <span class="legende-danger">🔴 Danger</span>
         </div>
         <div id="automate-reglage" title="PAT fine-grained : Variables: Read and write requis. La coupure concerne uniquement la planification ; Update manuel reste possible.">
           <label><input type="checkbox" id="automateActif" disabled /> 🤖 Automate météo planifié</label>
@@ -446,6 +462,8 @@
       // en dessous des flèches/barbules (markerPane ~600)
       const paneCoque = carte.createPane("coque");
       paneCoque.style.zIndex = 500;
+      const paneMoteur = carte.createPane("moteur");
+      paneMoteur.style.zIndex = 450;
       const coucheVent = L.layerGroup();
       const coucheVentApp = L.layerGroup();
       const coucheMer = L.layerGroup();
@@ -1237,11 +1255,56 @@
         afficherSyntheseComparaison(classique, evitement);
       }
 
+      function estSegmentMoteur(a, b) {
+        return a.moteur != null ? estMoteur(a) : estMoteur(a) || estMoteur(b);
+      }
+
       function couleurSegment(a, b) {
         const depassements = depassementsSegment(a, b);
-        const auMoteur = estMoteur(a) || estMoteur(b);
+        const auMoteur = estSegmentMoteur(a, b);
         const warning = estWarning(a) || estWarning(b);
         return depassements.length ? COULEUR_DANGER : warning ? COULEUR_WARNING : auMoteur ? COULEUR_MOTEUR : COULEUR_NORMALE;
+      }
+
+      function sectionsMoteur(points) {
+        const sections = [];
+        let debut = null;
+        for (let i = 0; i < points.length - 1; i++) {
+          const moteur = estSegmentMoteur(points[i], points[i + 1]);
+          if (moteur && debut === null) debut = i;
+          if (debut !== null && (!moteur || i === points.length - 2)) {
+            sections.push({ debut, fin: moteur ? i + 1 : i });
+            debut = null;
+          }
+        }
+        return sections;
+      }
+
+      function ajouterIndicateursMoteur(points, couche, options = {}) {
+        const weight = options.weight || 3;
+        const opacity = options.opacity == null ? 0.85 : options.opacity;
+        for (const section of sectionsMoteur(points)) {
+          const trace = points.slice(section.debut, section.fin + 1).map((p) => [p.lat, p.lon]);
+          L.polyline(trace, {
+            color: COULEUR_MOTEUR,
+            weight,
+            opacity,
+            dashArray: "3 6",
+            pane: "moteur",
+            interactive: false,
+          }).addTo(couche);
+          const debut = points[section.debut];
+          L.marker([debut.lat, debut.lon], {
+            interactive: false,
+            pane: "moteur",
+            icon: L.divIcon({
+              className: "indicateur-moteur",
+              html: "🚤",
+              iconSize: [24, 24],
+              iconAnchor: [12, 12],
+            }),
+          }).addTo(couche);
+        }
       }
 
       const cacheRoutesInactives = {};
@@ -1301,6 +1364,7 @@
             dashArray: "7 5",
           }).addTo(coucheComparaison);
         }
+        ajouterIndicateursMoteur(points, coucheComparaison, { weight: 2, opacity: 0.65 });
         const selection = pointsRoutage.map((p) => [p.lat, p.lon]);
         if (latlngs.length + selection.length > 0) {
           carte.fitBounds(latlngs.concat(selection), { padding: [30, 30] });
@@ -1402,6 +1466,7 @@
           couleursSegments.push(couleur);
           L.polyline([a, b], { color: couleur, weight: 5, opacity: 0.9 }).addTo(coucheRoutage);
         }
+        ajouterIndicateursMoteur(points, coucheRoutage);
 
         points.forEach((p, i) => {
           const couleurPoint = couleursSegments[Math.min(i, couleursSegments.length - 1)] || COULEUR_NORMALE;
@@ -1450,7 +1515,6 @@
           if (etatAffichage.particules) mettreAJourHeureParticules(pointsRoutage[idxNav] ? pointsRoutage[idxNav].time : null);
           const m = marqueurs[idxNav];
           const cap = pointsRoutage[idxNav] ? parseFloat(pointsRoutage[idxNav].cap) : 0;
-          // La coque reprend la couleur du point : rouge (danger), vert (moteur), bleu (ok)
           const couleurPoint = couleursSegments[Math.min(idxNav, couleursSegments.length - 1)] || COULEUR_NORMALE;
           const iconCoque = L.divIcon({ className: "barbule-vent", html: coqueSvg(cap, couleurPoint), iconSize: [36, 36], iconAnchor: [18, 18] });
           if (!coqueMarker) {

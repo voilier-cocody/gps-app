@@ -495,6 +495,13 @@
       let distTotaleRoute = 0;
       let distCumRoute = [0];
 
+      function formatPeriodeMer(valeur) {
+        const periode = Number(valeur);
+        return valeur != null && valeur !== "" && Number.isFinite(periode) && periode > 0
+          ? ` · ${periode.toFixed(1)} s`
+          : "";
+      }
+
       function majBandeauPoint(i) {
         const el = $("bandeau-point");
         const tab = $("bandeau-tab");
@@ -510,10 +517,10 @@
           ? `<span class="danger">${txt}</span>`
           : (valeur > 20 ? `<span class="alerte">${txt}</span>` : txt);
         // Vagues/houle : rouge au seuil danger, jaune au seuil warning (>= 1 m)
-        const txtMer = (code, champ, dirChamp) => {
+        const txtMer = (code, champ, dirChamp, periodeChamp) => {
           const v = p[champ] != null ? parseFloat(p[champ]) : null;
           if (v == null) return "—";
-          const txt = `${p[champ]} m` + (p[dirChamp] != null ? ` de ${roseDesVents(parseFloat(p[dirChamp]))}` : "");
+          const txt = `${p[champ]} m` + (p[dirChamp] != null ? ` de ${roseDesVents(parseFloat(p[dirChamp]))}` : "") + formatPeriodeMer(p[periodeChamp]);
           if (dep.some((d) => d.code === code)) return `<span class="danger">${txt}</span>`;
           if (v >= 1) return `<span class="alerte">${txt}</span>`;
           return txt;
@@ -522,8 +529,8 @@
         const ventTxt = txtSeuil("vent_fort", w ? w.vitesse : -1, w
           ? `${w.vitesse.toFixed(1)} nd de ${roseDesVents(w.dir)}`
           : "—");
-        const vaguesTxt = txtMer("vagues", "vagues", "dirVagues");
-        const houleTxt = txtMer("houle", "houle", "dirHoule");
+        const vaguesTxt = txtMer("vagues", "vagues", "dirVagues", "periodeVagues");
+        const houleTxt = txtMer("houle", "houle", "dirHoule", "periodeHoule");
         let vaTxt = "";
         if (p.cap != null && p.vitesse != null && w) {
           const va = ventApparent(parseFloat(p.cap), parseFloat(p.vitesse), w.vitesse, w.dir);
@@ -1410,8 +1417,10 @@
             attente: lireExtension(pt, "attente"),
             vagues: lireExtension(pt, "vagues_m"),
             dirVagues: lireExtension(pt, "dir_vagues_deg"),
+            periodeVagues: lireExtension(pt, "periode_vagues_s"),
             houle: lireExtension(pt, "houle_m"),
             dirHoule: lireExtension(pt, "dir_houle_deg"),
+            periodeHoule: lireExtension(pt, "periode_houle_s"),
           };
         });
       }

@@ -103,6 +103,74 @@ test("utilise le mode moteur explicite avant l’ancien repli basé sur la vites
   assert.equal(estMoteur({ vitesse: "4" }), false);
 });
 
+test("lit et formate les périodes de vagues et de houle optionnelles", () => {
+  const extensions = {
+    vagues_m: "0.8",
+    dir_vagues_deg: "0",
+    periode_vagues_s: "8.3",
+    houle_m: "0.5",
+    dir_houle_deg: "180",
+    periode_houle_s: "12.3",
+  };
+  const pt = {
+    getAttribute: (nom) => ({ lat: "43.5", lon: "5.5" })[nom],
+    getElementsByTagName: (nom) => nom === "time" ? [{ textContent: "2026-12-21T06:00:00Z" }] : [],
+  };
+  const racine = { getElementsByTagName: (nom) => nom === "trkpt" ? [pt] : [] };
+  const extraire = new Function("lireExtension", `${extraireFonction("extrairePoints")}\nreturn extrairePoints;`)(
+    (point, nom) => extensions[nom] ?? null
+  );
+  const [point] = extraire(racine);
+  assert.equal(point.periodeVagues, "8.3");
+  assert.equal(point.periodeHoule, "12.3");
+
+  const formater = new Function(`${extraireFonction("formatPeriodeMer")}\nreturn formatPeriodeMer;`)();
+  assert.equal(formater("8.34"), " · 8.3 s");
+  assert.equal(formater(12), " · 12.0 s");
+  for (const invalide of [null, undefined, "", "abc", "8s", NaN, Infinity, 0, -1]) {
+    assert.equal(formater(invalide), "");
+  }
+});
+
+test("affiche les périodes dans le bandeau sans changer les anciens GPX", () => {
+  const tab = { innerHTML: "" };
+  const elements = {
+    "bandeau-point": { classList: { remove: () => {} } },
+    "bandeau-tab": tab,
+    "infos-alertes": { innerHTML: "" },
+  };
+  const point = {
+    time: null,
+    cap: null,
+    vitesse: null,
+    vagues: "0.8",
+    dirVagues: "0",
+    periodeVagues: "8.3",
+    houle: "0.5",
+    dirHoule: "180",
+    periodeHoule: "12.3",
+  };
+  const maj = new Function(
+    "$", "pointsRoutage", "distCumRoute", "distTotaleRoute", "depassementsPoint",
+    "roseDesVents", "ventAfficheAuPoint", "fmtHeure", "modePoint",
+    `${extraireFonction("formatPeriodeMer")}\n${extraireFonction("majBandeauPoint")}\nreturn majBandeauPoint;`
+  )(
+    (id) => elements[id], [point], [0], 0, () => [],
+    (deg) => deg === 0 ? "N" : "S", () => null, () => "", () => ""
+  );
+
+  maj(0);
+  assert.match(tab.innerHTML, /0\.8 m de N · 8\.3 s/);
+  assert.match(tab.innerHTML, /0\.5 m de S · 12\.3 s/);
+
+  point.periodeVagues = "invalide";
+  point.periodeHoule = null;
+  maj(0);
+  assert.match(tab.innerHTML, /0\.8 m de N<\/td>/);
+  assert.match(tab.innerHTML, /0\.5 m de S<\/td>/);
+  assert.doesNotMatch(tab.innerHTML, /NaN|undefined|invalide/);
+});
+
 test("accepte uniquement une grille compatible avec le GPX affiché", () => {
   const compatible = new Function(`${extraireFonction("estSourceNoaa")}\n${extraireFonction("grilleVentCompatible")}\nreturn grilleVentCompatible;`)();
   const now = Date.parse("2026-01-01T12:00:00Z");

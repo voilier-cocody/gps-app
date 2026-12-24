@@ -60,6 +60,8 @@
         padding: 8px 10px;
       }
       #infos-alertes .danger { color: #f87171; font-weight: 700; margin-bottom: 0; }
+      #avertissement-vent-ancien { color: #f1c40f; font-size: 11px; line-height: 16px; }
+      #avertissement-vent-ancien:empty { display: none; }
       .infos-titre { font-size: 11px; font-weight: 700; opacity: .6; margin-bottom: 0; }
       #comparaison-routages { font-size: 11px; line-height: 16px; white-space: pre-line; margin: 0; }
       #actions-texte { font-size: 11px; line-height: 16px; }
@@ -139,6 +141,7 @@
       <div id="panneau-infos">
         <div class="infos-titre">⚠️ Alertes</div>
         <div id="infos-alertes"></div>
+        <div id="avertissement-vent-ancien" role="status"></div>
         <div id="comparaison-routages"></div>
         <div id="actions-texte"></div>
       </div>
@@ -634,7 +637,21 @@
 
       // Charge (ou recharge) les séries horaires vent. Source : vent.json (workflow),
       // sinon repli Open-Meteo sur la bbox de la route + 1° de marge (voir ci-dessous).
-      function grilleVentCompatible(data, runIdGpx, tempsGpx, maintenant = Date.now()) {
+      function estCycleNoaaAncien(data, maintenant = Date.now()) {
+        if (!estSourceNoaa(data && data.source) || typeof data.cycle_debut !== "string") return false;
+        const cycleMs = Date.parse(data.cycle_debut);
+        return Number.isFinite(cycleMs) && maintenant - cycleMs > 12 * 3600000;
+      }
+
+      function majAvertissementVentAncien(data, maintenant = Date.now()) {
+        const el = $("avertissement-vent-ancien");
+        if (!el) return;
+        el.textContent = estCycleNoaaAncien(data, maintenant)
+          ? `⚠️ Vent NOAA ancien (cycle ${data.cycle_id || data.cycle_debut}) — visualisation seulement, pas pour un nouveau routage.`
+          : "";
+      }
+
+      function grilleVentCompatible(data, runIdGpx, tempsGpx, maintenant = Date.now(), visualisation = false) {
         if (!data || typeof data.updatedAt !== "string") return false;
         if (runIdGpx || data.runId) {
           if (!runIdGpx || !data.runId || runIdGpx !== data.runId) return false;
@@ -648,13 +665,15 @@
             const s = String(t);
             return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s) ? s : s + "Z");
           });
-          const couvreMaintenant = timesMs.length >= 2 && timesMs.every(Number.isFinite) &&
-            timesMs[0] <= maintenant && timesMs[timesMs.length - 1] >= maintenant;
+          const timesValides = timesMs.length >= 2 && timesMs.every(Number.isFinite);
+          const couvreMaintenant = timesValides && timesMs[0] <= maintenant && timesMs[timesMs.length - 1] >= maintenant;
+          const couvreReference = timesValides && timesMs[0] <= referenceMs && timesMs[timesMs.length - 1] >= referenceMs;
           const ageReference = referenceMs - cycleMs;
           const ageMaintenant = maintenant - cycleMs;
-          const ageMax = 12 * 3600000;
-          return couvreMaintenant && Number.isFinite(cycleMs) && ageReference >= -300000 && ageReference <= ageMax &&
-            ageMaintenant >= -300000 && ageMaintenant <= ageMax;
+          const agesValides = ageReference >= -300000 && ageMaintenant >= -300000;
+          if (visualisation) return couvreReference && Number.isFinite(cycleMs) && agesValides;
+          return couvreMaintenant && Number.isFinite(cycleMs) && agesValides &&
+            ageReference <= 12 * 3600000 && ageMaintenant <= 12 * 3600000;
         }
         const updatedMs = Date.parse(data.updatedAt);
         if (!Number.isFinite(updatedMs)) return false;
@@ -699,7 +718,7 @@
               b.latMin - marge <= minLat && b.latMax + marge >= maxLat &&
               b.lonMin - marge <= minLon && b.lonMax + marge >= maxLon;
             const centreFichier = b ? { lat: (b.latMin + b.latMax) / 2, lon: (b.lonMin + b.lonMax) / 2 } : null;
-            if (data && Array.isArray(data.times) && data.times.length >= 2 && Array.isArray(data.u) && Array.isArray(data.v) && Array.isArray(data.gusts) && typeof data.nx === "number" && couvreRoute && (!data.modeleMeteo || data.modeleMeteo === modeleActif) && grilleVentCompatible(data, runIdGpx, dernierTempsGpx)) {
+            if (data && Array.isArray(data.times) && data.times.length >= 2 && Array.isArray(data.u) && Array.isArray(data.v) && Array.isArray(data.gusts) && typeof data.nx === "number" && couvreRoute && (!data.modeleMeteo || data.modeleMeteo === modeleActif) && grilleVentCompatible(data, runIdGpx, dernierTempsGpx, Date.now(), true)) {
               seriesVentHoraires = {
                 times: data.times, u: data.u, v: data.v,
                 nx: data.nx, ny: data.ny, lo1: data.lo1, la1: data.la1, lo2: data.lo2, la2: data.la2,
@@ -708,6 +727,7 @@
                 centreLon: centreFichier ? centreFichier.lon : lonC,
               };
               majVent = `vent-${modeleActif}.json · maj ` + String(data.updatedAt || "?").replace("T", " ").slice(0, 16) + " UTC";
+              majAvertissementVentAncien(data);
               console.log("Grille vent lue depuis vent.json (workflow, " + data.times.length + " h)");
               return true;
             }
@@ -825,6 +845,7 @@
         }
         seriesVentHoraires = { times, u: serieU, v: serieV, nx, ny, lo1, la1, lo2, la2, dx, dy, centreLat: latC, centreLon: lonC };
         majVent = "Open-Meteo direct " + modeleActif + " · maj " + new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
+        majAvertissementVentAncien(null);
         return true;
       }
 
@@ -1170,6 +1191,7 @@
         distCumRoute = [0];
         dernierTempsGpx = null;
         runIdGpx = null;
+        majAvertissementVentAncien(null);
         majBandeauPoint(-1);
         $("btnPrev").disabled = true;
         $("btnNext").disabled = true;

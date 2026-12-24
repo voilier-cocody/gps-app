@@ -183,6 +183,57 @@ test("accepte une grille NOAA selon son cycle et refuse son expiration après 12
   assert.equal(compatible({ ...data, source: "Open-Meteo" }, "run-1", tempsGpx, now), false);
 });
 
+test("autorise un routage NOAA de deux jours en visualisation si la grille couvre le routage affiché", () => {
+  const compatible = new Function(`${extraireFonction("estSourceNoaa")}\n${extraireFonction("grilleVentCompatible")}\nreturn grilleVentCompatible;`)();
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const cycleMs = now - 2 * 86400000;
+  const data = {
+    updatedAt: new Date(cycleMs + 7 * 3600000).toISOString(),
+    runId: "run-1",
+    source: "NOAA NOMADS GFS",
+    cycle_debut: new Date(cycleMs).toISOString(),
+    times: [new Date(cycleMs).toISOString().slice(0, 16), new Date(now + 3600000).toISOString().slice(0, 16)],
+  };
+  const tempsGpx = new Date(cycleMs + 7 * 3600000).toISOString();
+
+  assert.equal(compatible(data, "run-1", tempsGpx, now), false);
+  assert.equal(compatible(data, "run-1", tempsGpx, now, true), true);
+  assert.equal(compatible(data, "run-2", tempsGpx, now, true), false);
+  assert.equal(compatible({
+    ...data,
+    times: [new Date(now + 3600000).toISOString().slice(0, 16), new Date(now + 7200000).toISOString().slice(0, 16)],
+  }, "run-1", tempsGpx, now, true), false);
+  const historiqueHorsHorizonCourant = {
+    ...data,
+    times: [new Date(cycleMs).toISOString().slice(0, 16), new Date(cycleMs + 86400000).toISOString().slice(0, 16)],
+  };
+  assert.equal(compatible(historiqueHorsHorizonCourant, "run-1", tempsGpx, now + 3 * 86400000, true), true);
+});
+
+test("affiche un avertissement pour une grille NOAA ancienne en visualisation", () => {
+  const element = { textContent: "" };
+  const majAvertissement = new Function("$", `
+    ${extraireFonction("estSourceNoaa")}
+    ${extraireFonction("estCycleNoaaAncien")}
+    ${extraireFonction("majAvertissementVentAncien")}
+    return majAvertissementVentAncien;
+  `)(() => element);
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const data = {
+    source: "NOAA NOMADS GFS",
+    cycle_id: "2026122100",
+    cycle_debut: new Date(now - 2 * 86400000).toISOString(),
+  };
+
+  majAvertissement(data, now);
+  assert.match(element.textContent, /2026122100/);
+  assert.match(element.textContent, /visualisation seulement, pas pour un nouveau routage/);
+  majAvertissement(null, now);
+  assert.equal(element.textContent, "");
+  assert.match(html, /id="avertissement-vent-ancien"/);
+  assert.match(html, /grilleVentCompatible\(data, runIdGpx, dernierTempsGpx, Date.now\(\), true\)/);
+});
+
 test("aligne Settings sur les marges du panneau Alertes", () => {
   const menu = html.match(/#panneau-menu\s*\{([^}]*)\}/);
   assert.ok(menu, "Panneau Settings introuvable");

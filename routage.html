@@ -62,6 +62,9 @@
       #infos-alertes .danger { color: #f87171; font-weight: 700; margin-bottom: 0; }
       #avertissement-vent-ancien { color: #f1c40f; font-size: 11px; line-height: 16px; }
       #avertissement-vent-ancien:empty { display: none; }
+      #avertissement-secours-meteo { color: #f1c40f; font-size: 11px; line-height: 16px; font-weight: 700; }
+      #avertissement-secours-meteo:empty { display: none; }
+      #source-meteo { color: #cbd5e1; font-size: 10px; line-height: 14px; opacity: .75; }
       .infos-titre { font-size: 11px; font-weight: 700; opacity: .6; margin-bottom: 0; }
       #comparaison-routages { font-size: 11px; line-height: 16px; white-space: pre-line; margin: 0; }
       #actions-texte { font-size: 11px; line-height: 16px; }
@@ -141,7 +144,9 @@
       <div id="panneau-infos">
         <div class="infos-titre">⚠️ Alertes</div>
         <div id="infos-alertes"></div>
+        <div id="avertissement-secours-meteo" role="status"></div>
         <div id="avertissement-vent-ancien" role="status"></div>
+        <div id="source-meteo"></div>
         <div id="comparaison-routages"></div>
         <div id="actions-texte"></div>
       </div>
@@ -193,6 +198,7 @@
       ];
       let MODELES = MODELES_TOUS.slice();
       let sourceMeteo = null;
+      let secoursMeteo = null;
       const URL_METEO = BASE + "meteo.json";
       function estSourceNoaa(source) {
         return typeof source === "string" && source.startsWith("NOAA NOMADS");
@@ -203,6 +209,7 @@
       }
       function appliquerModelesDisponibles(data) {
         sourceMeteo = data && typeof data.source === "string" ? data.source : null;
+        secoursMeteo = data && data.secours && data.secours.actif === true ? data.secours : null;
         MODELES = modelesDisponibles(data);
         if (MODELES.length > 0 && !MODELES.some((m) => m.id === modeleCourant)) modeleCourant = MODELES[0].id;
         document.querySelectorAll('#selRoutage input[name="modele"]').forEach((r) => {
@@ -212,10 +219,32 @@
           r.parentElement.classList.toggle("hidden", !disponible);
         });
       }
+
+      function majAvertissementSecoursMeteo(secours = secoursMeteo) {
+        const el = $("avertissement-secours-meteo");
+        if (!el) return;
+        if (!secours || secours.actif !== true) {
+          el.textContent = "";
+          return;
+        }
+        const nominal = typeof secours.source_nominale === "string" && secours.source_nominale.trim()
+          ? secours.source_nominale.trim()
+          : "Open-Meteo ECMWF";
+        const raison = typeof secours.raison === "string" && secours.raison.trim()
+          ? ` — ${secours.raison.trim().slice(0, 180)}`
+          : "";
+        el.textContent = `⚠️ Secours NOAA GFS — ${nominal} indisponible${raison}. Routage et alertes basés sur NOAA.`;
+      }
+
       async function chargerSourceMeteo() {
         try {
           const r = await fetchSansCache(URL_METEO);
-          if (r.ok) appliquerModelesDisponibles(await r.json());
+          if (r.ok) {
+            const data = await r.json();
+            appliquerModelesDisponibles(data);
+            majAvertissementSecoursMeteo();
+            majAttributionMeteo(data);
+          }
         } catch (e) {
           console.warn("meteo.json illisible, conservation des modèles précédents :", e.message);
         }
@@ -547,7 +576,7 @@
           lig("Vent", ventTxt) +
           (vaTxt ? lig("Vent app.", vaTxt) : "") +
           (p.rafales != null ? lig("Rafales", txtSeuil("rafales", parseFloat(p.rafales), p.rafales + " nd")) : "") +
-          (p.vagues != null ? lig("🌊 Vagues", vaguesTxt) : "") +
+          (p.vagues != null ? lig(p.modeMer === "total" ? "🌊 Vague totale" : "🌊 Vagues", vaguesTxt) : "") +
           (p.houle != null ? lig("Houle", houleTxt) : "") +
           `</table>`;
         const al = $("infos-alertes");
@@ -640,6 +669,19 @@
         const c0 = carte.getCenter();
         if (isFinite(c0.lat) && isFinite(c0.lng)) return { lat: c0.lat, lon: c0.lng };
         return { lat: 43.4, lon: 5.03 };
+      }
+
+      function majAttributionMeteo(data) {
+        const el = $("source-meteo");
+        if (!el) return;
+        if (estSourceNoaa(data && data.source)) {
+          el.textContent = "Données : NOAA/NCEP GFS + GFS-Wave";
+          return;
+        }
+        const modele = data && data.modeleMeteo ? data.modeleMeteo : "modèle par défaut";
+        const marin = data && data.modeleMarin ? ` + ${data.modeleMarin}` : "";
+        const total = data && data.mode_mer === "total" ? " · vague totale" : "";
+        el.textContent = `Données : Open-Meteo · ${modele}${marin}${total}`;
       }
 
       // Charge (ou recharge) les séries horaires vent. Source : vent.json (workflow),
@@ -1421,6 +1463,7 @@
             houle: lireExtension(pt, "houle_m"),
             dirHoule: lireExtension(pt, "dir_houle_deg"),
             periodeHoule: lireExtension(pt, "periode_houle_s"),
+            modeMer: lireExtension(pt, "mode_mer"),
           };
         });
       }

@@ -111,6 +111,7 @@ test("lit et formate les périodes de vagues et de houle optionnelles", () => {
     houle_m: "0.5",
     dir_houle_deg: "180",
     periode_houle_s: "12.3",
+    mode_mer: "total",
   };
   const pt = {
     getAttribute: (nom) => ({ lat: "43.5", lon: "5.5" })[nom],
@@ -123,6 +124,7 @@ test("lit et formate les périodes de vagues et de houle optionnelles", () => {
   const [point] = extraire(racine);
   assert.equal(point.periodeVagues, "8.3");
   assert.equal(point.periodeHoule, "12.3");
+  assert.equal(point.modeMer, "total");
 
   const formater = new Function(`${extraireFonction("formatPeriodeMer")}\nreturn formatPeriodeMer;`)();
   assert.equal(formater("8.34"), " · 8.3 s");
@@ -132,7 +134,7 @@ test("lit et formate les périodes de vagues et de houle optionnelles", () => {
   }
 });
 
-test("affiche les périodes dans le bandeau sans changer les anciens GPX", () => {
+test("affiche les périodes et la vague totale sans changer les anciens GPX", () => {
   const tab = { innerHTML: "" };
   const elements = {
     "bandeau-point": { classList: { remove: () => {} } },
@@ -169,6 +171,31 @@ test("affiche les périodes dans le bandeau sans changer les anciens GPX", () =>
   assert.match(tab.innerHTML, /0\.8 m de N<\/td>/);
   assert.match(tab.innerHTML, /0\.5 m de S<\/td>/);
   assert.doesNotMatch(tab.innerHTML, /NaN|undefined|invalide/);
+
+  point.modeMer = "total";
+  point.periodeVagues = "8.3";
+  point.houle = null;
+  point.dirHoule = null;
+  point.periodeHoule = null;
+  maj(0);
+  assert.match(tab.innerHTML, /🌊 Vague totale/);
+  assert.match(tab.innerHTML, /0\.8 m de N · 8\.3 s/);
+  assert.doesNotMatch(tab.innerHTML, /<td>Houle<\/td>|🌊 Vagues/);
+});
+
+test("dessine uniquement la flèche de vague totale quand la houle est absente", () => {
+  const fleche = new Function("SEUILS_METEO", `${extraireFonction("flecheMerSvg")}\nreturn flecheMerSvg;`)([
+    { code: "vagues", seuil: 2 },
+    { code: "houle", seuil: 2 },
+  ]);
+  const total = fleche(1.2, 180, null, null);
+  assert.equal((total.match(/<line /g) || []).length, 1);
+  assert.equal((total.match(/<polygon /g) || []).length, 1);
+  assert.doesNotMatch(total, /NaN|undefined/);
+
+  const partitions = fleche(1.2, 180, 0.8, 190);
+  assert.equal((partitions.match(/<line /g) || []).length, 2);
+  assert.equal((partitions.match(/<polygon /g) || []).length, 2);
 });
 
 test("accepte uniquement une grille compatible avec le GPX affiché", () => {
@@ -212,6 +239,7 @@ test("filtre les modèles publiables et masque les anciens modèles NOAA", () =>
   const contexte = new Function("MODELES_TOUS", "document", `
     let MODELES = MODELES_TOUS.slice();
     let sourceMeteo = null;
+    let secoursMeteo = null;
     let modeleCourant = "icon_seamless";
     ${extraireFonction("modelesDisponibles")}
     ${extraireFonction("appliquerModelesDisponibles")}
@@ -220,11 +248,17 @@ test("filtre les modèles publiables et masque les anciens modèles NOAA", () =>
       get MODELES() { return MODELES; },
       get modeleCourant() { return modeleCourant; },
       get sourceMeteo() { return sourceMeteo; },
+      get secoursMeteo() { return secoursMeteo; },
     };
   `)(modeles, { querySelectorAll: () => radios });
-  contexte.appliquer({ source: "NOAA NOMADS GFS + GFS-Wave", modeles_disponibles: ["gfs_seamless"] });
+  contexte.appliquer({
+    source: "NOAA NOMADS GFS + GFS-Wave",
+    modeles_disponibles: ["gfs_seamless"],
+    secours: { actif: true, source_nominale: "Open-Meteo ecmwf_ifs025", raison: "timeout" },
+  });
   assert.equal(contexte.modeleCourant, "gfs_seamless");
   assert.equal(contexte.sourceMeteo, "NOAA NOMADS GFS + GFS-Wave");
+  assert.equal(contexte.secoursMeteo.actif, true);
   assert.equal(radios[0].checked, true);
   assert.equal(radios[0].disabled, false);
   assert.equal(radios[1].disabled, true);
@@ -300,6 +334,36 @@ test("affiche un avertissement pour une grille NOAA ancienne en visualisation", 
   assert.equal(element.textContent, "");
   assert.match(html, /id="avertissement-vent-ancien"/);
   assert.match(html, /grilleVentCompatible\(data, runIdGpx, dernierTempsGpx, Date.now\(\), true\)/);
+});
+
+test("affiche le secours NOAA GFS et efface le bandeau en mode nominal", () => {
+  const element = { textContent: "" };
+  const maj = new Function("$", `${extraireFonction("majAvertissementSecoursMeteo")}\nreturn majAvertissementSecoursMeteo;`)(() => element);
+
+  maj({ actif: true, source_nominale: "Open-Meteo ecmwf_ifs025", raison: "timeout" });
+  assert.match(element.textContent, /Secours NOAA GFS/);
+  assert.match(element.textContent, /Open-Meteo ecmwf_ifs025 indisponible — timeout/);
+  assert.match(element.textContent, /Routage et alertes basés sur NOAA/);
+
+  maj({ actif: false });
+  assert.equal(element.textContent, "");
+  assert.match(html, /id="avertissement-secours-meteo"/);
+});
+
+test("affiche l’attribution Open-Meteo ECMWF ou NOAA", () => {
+  const element = { textContent: "" };
+  const maj = new Function("$", "estSourceNoaa", `${extraireFonction("majAttributionMeteo")}\nreturn majAttributionMeteo;`)(
+    () => element,
+    (source) => typeof source === "string" && source.startsWith("NOAA NOMADS")
+  );
+
+  maj({ source: "Open-Meteo ecmwf_ifs025", modeleMeteo: "ecmwf_ifs025", modeleMarin: "ecmwf_wam025" });
+  assert.equal(element.textContent, "Données : Open-Meteo · ecmwf_ifs025 + ecmwf_wam025");
+  maj({ source: "Open-Meteo ecmwf_ifs025", modeleMeteo: "ecmwf_ifs025", modeleMarin: "ecmwf_wam025", mode_mer: "total" });
+  assert.equal(element.textContent, "Données : Open-Meteo · ecmwf_ifs025 + ecmwf_wam025 · vague totale");
+  maj({ source: "NOAA NOMADS GFS + GFS-Wave" });
+  assert.equal(element.textContent, "Données : NOAA/NCEP GFS + GFS-Wave");
+  assert.match(html, /id="source-meteo"/);
 });
 
 test("aligne Settings sur les marges du panneau Alertes", () => {

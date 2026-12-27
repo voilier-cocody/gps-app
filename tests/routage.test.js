@@ -350,7 +350,7 @@ test("affiche le secours NOAA GFS et efface le bandeau en mode nominal", () => {
   assert.match(html, /id="avertissement-secours-meteo"/);
 });
 
-test("affiche l’attribution Open-Meteo ECMWF ou NOAA", () => {
+test("utilise la source Open-Meteo ECMWF ou NOAA comme titre du panneau", () => {
   const element = { textContent: "" };
   const maj = new Function("$", "estSourceNoaa", `${extraireFonction("majAttributionMeteo")}\nreturn majAttributionMeteo;`)(
     () => element,
@@ -363,7 +363,9 @@ test("affiche l’attribution Open-Meteo ECMWF ou NOAA", () => {
   assert.equal(element.textContent, "Données : Open-Meteo · ecmwf_ifs025 + ecmwf_wam025 · vague totale");
   maj({ source: "NOAA NOMADS GFS + GFS-Wave" });
   assert.equal(element.textContent, "Données : NOAA/NCEP GFS + GFS-Wave");
-  assert.match(html, /id="source-meteo"/);
+  assert.equal((html.match(/id="source-meteo"/g) || []).length, 1);
+  assert.match(html, /<div id="source-meteo" class="infos-titre">Données : source inconnue<\/div>\s*<div id="infos-alertes">/);
+  assert.doesNotMatch(html, /<div class="infos-titre">⚠️ Alertes<\/div>/);
 });
 
 test("aligne Settings sur les marges du panneau Alertes", () => {

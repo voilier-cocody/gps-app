@@ -350,19 +350,23 @@ test("affiche le secours NOAA GFS et efface le bandeau en mode nominal", () => {
   assert.match(html, /id="avertissement-secours-meteo"/);
 });
 
-test("utilise la source Open-Meteo ECMWF ou NOAA comme titre du panneau", () => {
+test("utilise la source et l’heure du modèle comme titre du panneau", () => {
   const element = { textContent: "" };
-  const maj = new Function("$", "estSourceNoaa", `${extraireFonction("majAttributionMeteo")}\nreturn majAttributionMeteo;`)(
+  const maj = new Function("$", "estSourceNoaa", `${extraireFonction("heureModeleMeteo")}\n${extraireFonction("majAttributionMeteo")}\nreturn majAttributionMeteo;`)(
     () => element,
     (source) => typeof source === "string" && source.startsWith("NOAA NOMADS")
   );
 
   maj({ source: "Open-Meteo ecmwf_ifs025", modeleMeteo: "ecmwf_ifs025", modeleMarin: "ecmwf_wam025" });
   assert.equal(element.textContent, "Données : Open-Meteo · ecmwf_ifs025 + ecmwf_wam025");
-  maj({ source: "Open-Meteo ecmwf_ifs025", modeleMeteo: "ecmwf_ifs025", modeleMarin: "ecmwf_wam025", mode_mer: "total" });
-  assert.equal(element.textContent, "Données : Open-Meteo · ecmwf_ifs025 + ecmwf_wam025 · vague totale");
+  maj({ source: "Open-Meteo ecmwf_ifs025", modeleMeteo: "ecmwf_ifs025", modeleMarin: "ecmwf_wam025", mode_mer: "total", current: { time: "2026-12-29T07:00" } });
+  assert.equal(element.textContent, "Données : Open-Meteo · ecmwf_ifs025 + ecmwf_wam025 · vague totale · modèle 29/12 07:00 UTC");
+  maj({ source: "Open-Meteo ecmwf_ifs025", modeleMeteo: "ecmwf_ifs025", hourly: [{ time: "2026-12-29T00:00" }] });
+  assert.equal(element.textContent, "Données : Open-Meteo · ecmwf_ifs025 · modèle 29/12 00:00 UTC");
   maj({ source: "NOAA NOMADS GFS + GFS-Wave" });
   assert.equal(element.textContent, "Données : NOAA/NCEP GFS + GFS-Wave");
+  maj({ source: "NOAA NOMADS GFS + GFS-Wave", cycle_debut: "2026-12-27T12:00:00.000Z" });
+  assert.equal(element.textContent, "Données : NOAA/NCEP GFS + GFS-Wave · modèle 27/12 12:00 UTC");
   assert.equal((html.match(/id="source-meteo"/g) || []).length, 1);
   assert.match(html, /<div id="source-meteo" class="infos-titre">Données : source inconnue<\/div>\s*<div id="infos-alertes">/);
   assert.doesNotMatch(html, /<div class="infos-titre">⚠️ Alertes<\/div>/);

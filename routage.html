@@ -670,17 +670,35 @@
         return { lat: 43.4, lon: 5.03 };
       }
 
+      function heureModeleMeteo(data) {
+        if (!data) return "";
+        const current = data.current && data.current.time;
+        const hourly = Array.isArray(data.hourly) && data.hourly[0] ? data.hourly[0].time : null;
+        const brut = estSourceNoaa(data.source)
+          ? data.cycle_debut || current || hourly
+          : current || hourly || data.cycle_debut;
+        if (typeof brut !== "string" || !brut) return "";
+        const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(brut) ? `${brut}Z` : brut;
+        const ms = Date.parse(iso);
+        if (!Number.isFinite(ms)) return "";
+        const date = new Date(ms);
+        const deux = (valeur) => String(valeur).padStart(2, "0");
+        return `${deux(date.getUTCDate())}/${deux(date.getUTCMonth() + 1)} ${deux(date.getUTCHours())}:${deux(date.getUTCMinutes())} UTC`;
+      }
+
       function majAttributionMeteo(data) {
         const el = $("source-meteo");
         if (!el) return;
+        const heure = heureModeleMeteo(data);
+        const suffixe = heure ? ` · modèle ${heure}` : "";
         if (estSourceNoaa(data && data.source)) {
-          el.textContent = "Données : NOAA/NCEP GFS + GFS-Wave";
+          el.textContent = `Données : NOAA/NCEP GFS + GFS-Wave${suffixe}`;
           return;
         }
         const modele = data && data.modeleMeteo ? data.modeleMeteo : "modèle par défaut";
         const marin = data && data.modeleMarin ? ` + ${data.modeleMarin}` : "";
         const total = data && data.mode_mer === "total" ? " · vague totale" : "";
-        el.textContent = `Données : Open-Meteo · ${modele}${marin}${total}`;
+        el.textContent = `Données : Open-Meteo · ${modele}${marin}${total}${suffixe}`;
       }
 
       // Charge (ou recharge) les séries horaires vent. Source : vent.json (workflow),
